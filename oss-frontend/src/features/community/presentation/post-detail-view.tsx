@@ -49,7 +49,7 @@ export function PostDetailView({
 }) {
   return (
     <CommentReplyProvider serverComments={comments} sort={sort}>
-      {/* 글 등록·댓글 직후 띠를 묻는 시트(#275). 방금 쓴 글이면 열자마자 확인한다. */}
+      {/* 글 등록·댓글 직후 벨트를 묻는 시트(#275). 방금 쓴 글이면 열자마자 확인한다. */}
       <BeltPromptProvider postId={post.id}>
         <PostDetailReturnListener postId={post.id} />
         {/* 방금 등록한 글이면 상세가 그려진 시점을 남긴다(#486 측정). */}

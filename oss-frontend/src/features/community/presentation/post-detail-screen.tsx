@@ -31,7 +31,7 @@ export async function PostDetailScreen({
 }: {
   postId: number;
   sort: CommentSort;
-  /** (dev 전용) 작성자에 예시 띠를 얹는다 — belt-avatar-sample. */
+  /** (dev 전용) 작성자에 예시 벨트를 얹는다 — belt-avatar-sample. */
   sampleBelts?: boolean;
   /** 알림 · 푸시로 열 때 맨 위에 먼저 보여 줄 댓글 번호(#596). */
   focusCommentId?: number | null;

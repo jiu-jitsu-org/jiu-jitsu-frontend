@@ -51,14 +51,14 @@ export function DetailSkeleton({ variant }: { variant: "post" | "balance" }) {
 }
 
 /**
- * 게시글: 작성자 행(띠 아바타 32) · 제목(줄 28, Title 3) · 메타(줄 16, 위 6) · 본문 세 줄(줄 21, 위 12).
+ * 게시글: 작성자 행(벨트 아바타 32) · 제목(줄 28, Title 3) · 메타(줄 16, 위 6) · 본문 세 줄(줄 21, 위 12).
  * 실제 상세(PostDetailView · PostAuthorRow · PostDetailBody)와 같은 줄 높이 · 간격이라 데이터가 와도 위쪽 덩어리가
  * 움직이지 않는다(#452). 글 길이 · 사진 · 태그는 미리 알 수 없어 본문 세 줄 아래부터는 맞추지 않는다.
  */
 function PostBodySkeleton() {
   return (
     <div className="flex flex-col gap-2 px-4 pt-6">
-      {/* 작성자 행: 띠 아바타 32 · 닉네임 간격 6 */}
+      {/* 작성자 행: 벨트 아바타 32 · 닉네임 간격 6 */}
       <div
         style={pulseDelay(0)}
         className="flex h-8 items-center gap-1.5 motion-safe:animate-pulse"
@@ -66,7 +66,7 @@ function PostBodySkeleton() {
         <Skeleton className="size-8 rounded-full" />
         <Skeleton className="h-3.5 w-20" />
       </div>
-      {/* 제목 · 메타 · 본문: 글줄은 띠 아바타 보정으로 2 들인다(pl-0.5) */}
+      {/* 제목 · 메타 · 본문: 글줄은 벨트 아바타 보정으로 2 들인다(pl-0.5) */}
       <div className="flex flex-col pl-0.5">
         <div
           style={pulseDelay(1)}

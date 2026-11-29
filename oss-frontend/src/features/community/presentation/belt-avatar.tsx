@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import type { Belt, BeltRank } from "@/features/community/domain/belt";
 
 /**
- * card: 홈 피드 카드·글 상세·댓글 작성자 줄(사진 24, 전체 32) · large: 띠 시트 미리보기 같은 큰 자리(사진 64).
+ * card: 홈 피드 카드·글 상세·댓글 작성자 줄(사진 24, 전체 32) · large: 벨트 시트 미리보기 같은 큰 자리(사진 64).
  * 상세·댓글도 홈 카드와 같은 32로 맞췄다(#299) — 예전 36(feed)은 쓰는 곳이 없어 뺐다.
  */
 export type BeltAvatarSize = "card" | "large";
 
-/** 띠 색(CSS 값). */
+/** 벨트 색(CSS 값). */
 const BELT_COLOR: Record<BeltRank, string> = {
   white: "var(--my-profile-header-bg-white)",
   blue: "var(--my-profile-header-bg-blue)",
@@ -24,22 +24,22 @@ function pointAt(cx: number, cy: number, angle: number, radius: number) {
 }
 
 /**
- * 띠를 아직 안 정한 회원의 테두리 — 띠와 같은 자리·두께의 점선, 검은 칸 없이.
- * 실선 옅은 회색은 흰띠(cool-gray-200)와 한눈에 구분되지 않아서 점선으로 가른다.
+ * 벨트를 아직 안 정한 회원의 테두리 — 벨트와 같은 자리·두께의 점선, 검은 칸 없이.
+ * 실선 옅은 회색은 화이트 벨트(cool-gray-200)와 한눈에 구분되지 않아서 점선으로 가른다.
  */
 const NO_BELT_COLOR = "var(--cool-gray-200)";
 /** 점선 한 칸 중 선이 차지하는 비율 — 선과 틈을 반반. */
 const NO_BELT_DASH_FILL = 0.5;
 
 // photo: 사진 지름, gap: 사진과 테두리 사이 틈, ring: 테두리 두께, mark: 그랄 줄 굵기
-// dash: 띠 없음 점선 한 칸(선+틈) 길이 — 둘레에 딱 나눠떨어지게 조금 늘거나 준다. 4는 촘촘해 시끄러워 6.
+// dash: 벨트 없음 점선 한 칸(선+틈) 길이 — 둘레에 딱 나눠떨어지게 조금 늘거나 준다. 4는 촘촘해 시끄러워 6.
 // grau4: 4그랄 전용 — mark: 줄 굵기, space: 줄 사이, pad: 검은 칸 양 끝 ↔ 바깥 줄 (px, 테두리 중심선 길이)
 // card는 닉네임(14)과 크기 차이가 덜 나게 사진·틈을 줄였다(예전 36에서 사진 26→24, 틈 2→1). 테두리 두께 3은 그랄 줄이 더 작아지지 않게 그대로.
 const RING_SIZES = {
   card: { photo: 24, gap: 1, ring: 3, mark: 1.5, dash: 6, grau4: { mark: 2, space: 2, pad: 3 } },
   large: { photo: 64, gap: 3, ring: 5, mark: 2.5, dash: 10, grau4: { mark: 3, space: 3, pad: 5 } },
 } as const;
-/** 띠 끝 검은 칸: 오른쪽 아래(135°) 가운데, 폭 44°. */
+/** 벨트 끝 검은 칸: 오른쪽 아래(135°) 가운데, 폭 44°. */
 const BAR_CENTER = 135;
 const BAR_WIDTH = 44;
 
@@ -52,11 +52,11 @@ function arcPath(c: number, r: number, from: number, to: number): string {
 }
 
 /**
- * 띠 아바타 (#265) — 프로필 사진 둘레에 띠 색 테두리와 그랄 줄을 그린다. 이미지 없이 SVG로 그린다.
+ * 벨트 아바타 (#265) — 프로필 사진 둘레에 벨트 색 테두리와 그랄 줄을 그린다. 이미지 없이 SVG로 그린다.
  *
- * 사진 → 틈 → 띠 색 테두리(인스타 스토리식). 테두리 오른쪽 아래가 띠 끝 검은 칸(검은띠는 빨간 칸),
+ * 사진 → 틈 → 벨트 색 테두리(인스타 스토리식). 테두리 오른쪽 아래가 벨트 끝 검은 칸(블랙 벨트는 빨간 칸),
  * 그 위에 흰 그랄 줄. 홈 피드 카드·글 상세·댓글에서 사진 24 · 틈 1 · 테두리 3 = 32.
- * 띠가 없으면(belt null) 같은 자리에 회색 점선만 그린다 — 띠 있는 회원과 줄이 맞는다.
+ * 벨트가 없으면(belt null) 같은 자리에 회색 점선만 그린다 — 벨트 있는 회원과 줄이 맞는다.
  *
  * 모양 수치는 시안 스크립트(assets/belt-avatar 브랜치 shot4, mode a)를 그대로 옮겼다. 다만 4그랄은 44°에
  * 넣으면 줄이 뭉쳐 안 읽혀서, 줄 굵기·사이를 2·2로 두고 양 끝 줄 바깥에 검은 칸을 3 남기도록 칸을 늘린다.
@@ -67,7 +67,7 @@ export function BeltAvatar({
   size = "card",
   children,
 }: {
-  /** null이면 띠를 아직 안 정한 회원 — 점선만. */
+  /** null이면 벨트를 아직 안 정한 회원 — 점선만. */
   belt: Belt | null;
   size?: BeltAvatarSize;
   /** 사진. 사진 칸을 꽉 채우게(size-full) 넘긴다. */

@@ -13,7 +13,7 @@ export type PostAuthor = {
   userId: number;
   nickname: string;
   avatarUrl?: string | null;
-  /** 띠·그랄(#265). 서버가 아직 주지 않는다 — 없으면 띠 없는 기존 아바타를 그린다. */
+  /** 벨트·그랄(#265). 서버가 아직 주지 않는다 — 없으면 벨트 없는 기존 아바타를 그린다. */
   belt?: Belt | null;
   /** 관장·사범 인증 회원인지(#272). 서버가 아직 주지 않는다 — 없으면 배지를 그리지 않는다. */
   isCoach?: boolean;

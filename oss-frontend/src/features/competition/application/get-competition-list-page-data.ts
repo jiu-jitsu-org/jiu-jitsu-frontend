@@ -73,7 +73,7 @@ export type CompetitionListPageData =
       interestedUpcoming: CompetitionListItem[];
       /** 관심 대회 마감 알림 설정(#375). 비로그인이거나 못 읽으면 null — 첫 관심 등록 시트가 뜨지 않는다. */
       alertSettings: CompetitionAlertSettings | null;
-      /** 내 띠 — 관심 대회 머리의 캐릭터·그라데이션 색. 비로그인·미입력·실패면 null(흰띠로 그린다). */
+      /** 내 벨트 — 관심 대회 머리의 캐릭터·그라데이션 색. 비로그인·미입력·실패면 null(화이트 벨트로 그린다). */
       myBeltRank: BeltRank | null;
       /**
        * 끝난 지 며칠 안 된 내 관심 대회 묶음(#403) — 대회 탭 맨 위 결과 남기기 카드. 최근 순.

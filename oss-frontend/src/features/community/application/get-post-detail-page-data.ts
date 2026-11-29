@@ -64,7 +64,7 @@ const EMPTY_COMMENTS: CommentList = { items: [], hasNext: false };
  * 세션 토큰이 있으면 함께 넘겨 viewer 상태를 채운다(비로그인도 본문 열람 가능).
  * 에러는 공통 ApiError로 정규화 → 호출부가 code로 분기(예: BOARD_NOT_FOUND → 404).
  *
- * sampleBelts는 `next dev`에서만 받아들인다 — 글·댓글 작성자에 예시 띠·그랄을 얹는다(belt-avatar-sample).
+ * sampleBelts는 `next dev`에서만 받아들인다 — 글·댓글 작성자에 예시 벨트·그랄을 얹는다(belt-avatar-sample).
  *
  * focusCommentId는 알림 · 푸시로 열 때 주소에 붙어 오는 댓글 번호다(#596). 댓글 첫 페이지와 같이 받는다.
  */

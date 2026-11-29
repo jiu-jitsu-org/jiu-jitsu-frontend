@@ -79,7 +79,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * `?view=subview`는 앱이 이 목록을 서브뷰로 쌓았다는 표시다(글 상세 카테고리 이름 · 구버전 앱의 대회 이야기 '모두 보기').
  * 서브뷰는 앱 머리 없이 화면 끝까지 그리고 문서 스크롤을 막으므로, 스크롤 셸 + 뒤로가기 앱바로 감싸고 밸런스 띠는 뺀다.
  *
- * `?belt=sample`은 `next dev` 전용 띠 아바타 예시다(production에선 무시 — belt-avatar-sample).
+ * `?belt=sample`은 `next dev` 전용 벨트 아바타 예시다(production에선 무시 — belt-avatar-sample).
  * `?intro=1`은 `next dev` 전용으로, 이미 본 게임이어도 밸런스 게임 인트로를 다시 돌린다(#305 — balance-intro).
  */
 export default async function Home({

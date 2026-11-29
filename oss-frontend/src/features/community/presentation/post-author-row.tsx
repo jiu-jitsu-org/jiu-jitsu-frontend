@@ -20,7 +20,7 @@ export function PostAuthorRow({
   author: PostAuthor;
   isOwner: boolean;
 }) {
-  // 홈 피드 카드 작성자 줄과 같은 모양(#299): row 높이는 띠 아바타(32)가 정한다,
+  // 홈 피드 카드 작성자 줄과 같은 모양(#299): row 높이는 벨트 아바타(32)가 정한다,
   // 아바타↔닉네임 간격 6(gap-1.5), 수직 가운데(items-center).
   // 탭 영역이 행 전체 폭으로 늘어나지 않게 self-start로 내용 폭만 차지한다.
   return (
@@ -30,7 +30,7 @@ export function PostAuthorRow({
       className="flex items-center gap-1.5 self-start"
     >
       {/* 프로필 사진, 로드 실패 시 기본 상태 폴백.
-          홈 피드 카드와 같이 사진 24 둘레에 띠를 그린다(#265·#299, 전체 32). 띠가 없으면 회색 점선. */}
+          홈 피드 카드와 같이 사진 24 둘레에 벨트를 그린다(#265·#299, 전체 32). 벨트가 없으면 회색 점선. */}
       <BeltAvatar belt={author.belt ?? null} size="card">
         <Avatar src={author.avatarUrl} className="size-full" iconSize={16} />
       </BeltAvatar>

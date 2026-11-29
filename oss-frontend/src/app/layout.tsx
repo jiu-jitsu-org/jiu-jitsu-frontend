@@ -67,7 +67,7 @@ export default function RootLayout({
         <OpenInAppPromptProvider>
           {/* 전역 인증/세션 + 네이티브 브릿지 소유자 / 전역 토스트 */}
           <AuthProvider>
-            {/* 앱에서 띠를 바꾸면 떠 있던 화면을 새로 그린다(#413) */}
+            {/* 앱에서 벨트를 바꾸면 떠 있던 화면을 새로 그린다(#413) */}
             <MyBeltWatcher />
             {/* 앱에서 회원 차단이 바뀌면 떠 있던 화면을 다시 불러온다(#488) */}
             <BlockChangeWatcher />

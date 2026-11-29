@@ -60,7 +60,7 @@ export async function generateMetadata({
  * Next.js 16: params/searchParams는 Promise이므로 await로 푼다.
  * 라우팅·파라미터 추출만 담당하고 데이터 조회/렌더는 PostDetailScreen(feature)에 위임한다.
  *
- * `?belt=sample`은 `next dev` 전용 띠 아바타 예시다(production에선 무시 — belt-avatar-sample).
+ * `?belt=sample`은 `next dev` 전용 벨트 아바타 예시다(production에선 무시 — belt-avatar-sample).
  * `?commentId=`는 알림 · 푸시로 열 때 그 댓글을 맨 위에 먼저 보여 준다(#596).
  */
 export default async function CommunityPostPage({
