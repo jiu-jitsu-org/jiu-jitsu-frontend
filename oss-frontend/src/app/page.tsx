@@ -11,10 +11,6 @@ import {
   readBalanceIntroForced,
   shouldPlayBalanceIntro,
 } from "@/features/community/presentation/balance/balance-intro";
-import {
-  BALANCE_YESTERDAY_SEEN_COOKIE,
-  readYesterdaySeen,
-} from "@/features/community/presentation/balance/balance-yesterday";
 import { FeedScrollTopOnReload } from "@/features/community/presentation/feed/feed-scroll-top-on-reload";
 import { HomeOpenInAppBanner } from "@/features/community/presentation/feed/home-open-in-app-banner";
 import { feedFilterKey } from "@/features/community/domain/feed-filter";
@@ -106,15 +102,8 @@ export default async function Home({
         beltSample,
       ),
       // 서브뷰(글 상세에서 연 카테고리 모아 보기)는 밸런스 띠를 그리지 않으니 읽지 않는다.
-      // 로그인했으면 어제 투표한 판 결과(#681)도 함께 찾는다 — 이 기기에서 이미 봤으면(쿠키) 찾지 않는다.
-      subview
-        ? null
-        : getBalanceHomePageData({
-            now,
-            yesterdaySeen: readYesterdaySeen(
-              cookieStore.get(BALANCE_YESTERDAY_SEEN_COOKIE)?.value,
-            ),
-          }),
+      // 로그인했으면 어제 투표한 판 결과(#681)도 함께 찾는다 — 아직 안 본 결과(resultSeen, #685)일 때만 그린다.
+      subview ? null : getBalanceHomePageData({ now }),
       readSessionToken(),
       // 글 속 대회 카드(#379)의 하트로 처음 관심 등록하면 마감 알림 시트를 띄운다 — 알림 설정도
       // 목록과 나란히 읽는다(#534). 따로 기다리면 로그인한 홈이 BE 왕복 한 번만큼 늦게 그려진다.

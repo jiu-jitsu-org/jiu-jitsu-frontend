@@ -33,6 +33,11 @@ export interface BalanceGameRepository {
   /** 상세를 사람이 연 것으로 센다(POST /community/balance-game/{contentId}/views, #523) — 센 뒤 조회수. getById로는 오르지 않는다. */
   recordView(contentId: number): Promise<number>;
   /**
+   * 끝난 판 결과를 본 것으로 남긴다(POST /community/balance-game/{contentId}/result-views, #685). 인증 필요.
+   * 여러 번 불러도 처음 본 시각 그대로고, 투표하지 않은 판 · 아직 안 끝난 판은 남기지 않는다(둘 다 200).
+   */
+  recordResultView(contentId: number): Promise<void>;
+  /**
    * 내가 참여한(투표한) 게임 목록 — 최신 판 먼저, 마감된 판 포함. 인증 필요.
    *
    * 업스트림은 GET /community/balance-game/participated. 경로·응답 모양은 infrastructure 주석 참조.

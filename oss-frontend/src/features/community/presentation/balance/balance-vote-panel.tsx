@@ -8,6 +8,7 @@ import {
   useBalanceCloseTransition,
 } from "@/features/community/presentation/balance/use-balance-close-transition";
 import { useBalanceVote } from "@/features/community/presentation/balance/use-balance-vote";
+import { useRecordBalanceResultSeen } from "@/features/community/presentation/balance/use-record-balance-result-seen";
 import { BalanceHeroBoard } from "@/features/community/presentation/balance/balance-hero-board";
 
 /** 상세 판은 이미 상세라 "판을 누르면 상세로"가 없다. */
@@ -24,6 +25,8 @@ const NOOP = () => {};
  * 머물러야 하므로 복귀했다고 다음 판을 끌어오면 안 된다. 재조회는 시계가 0에 닿을 때뿐이다 —
  * 시작 전 판이면 투표가 열린 그 판을, 진행 중이면 마감 전환으로 그 판의 최종 집계를 읽는다.
  * 어느 쪽이든 화면은 그 판에 남는다(다음 판은 토스트 버튼으로만 간다).
+ *
+ * 끝난 판 결과가 보이면(끝난 판으로 들어옴 · 보는 중에 마감) '결과 봤음'을 남긴다(#685).
  */
 export function BalanceVotePanel({
   initialGame,
@@ -45,6 +48,7 @@ export function BalanceVotePanel({
     onVoted: setGame,
     from: "balance_detail",
   });
+  useRecordBalanceResultSeen(game);
 
   /**
    * 마감 전환 — 최종 집계로 갈아끼운다.

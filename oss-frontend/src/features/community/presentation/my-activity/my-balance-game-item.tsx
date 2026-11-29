@@ -6,6 +6,7 @@ import type {
   BalanceGame,
   BalanceOptionKey,
 } from "@/features/community/domain/balance-game";
+import { isYesterdayGame } from "@/features/community/domain/balance-yesterday-result";
 import {
   BalanceOptionButton,
   type BalanceOptionState,
@@ -13,6 +14,7 @@ import {
 import { BalanceRemaining } from "@/features/community/presentation/balance/balance-remaining";
 import { readOptionResult } from "@/features/community/presentation/balance/balance-result";
 import { useOpenBalanceDetail } from "@/features/community/presentation/balance/use-open-balance-detail";
+import { useRecordBalanceResultSeen } from "@/features/community/presentation/balance/use-record-balance-result-seen";
 import {
   FeedCardCommentCount,
   FeedCardLikeCount,
@@ -32,6 +34,8 @@ import { PRESS_BOUNCE } from "@/shared/ui/press-styles";
  * - 8 아래 오른쪽 댓글 수 · 좋아요 수(피드 카드 리액션 행과 같은 모양 · 순서, 표시 전용).
  *
  * 버튼 안에 버튼을 둘 수 없어 선택지 · 댓글 · 좋아요 수는 displayOnly(span)로 그린다.
+ *
+ * 어제 판 결과가 보이면 '결과 봤음'을 남긴다(#685). 그보다 지난 판은 결과 알림이 이미 지나 남기지 않는다.
  */
 export function MyBalanceGameItem({
   game,
@@ -42,6 +46,7 @@ export function MyBalanceGameItem({
   position: number;
 }) {
   const openBalanceDetail = useOpenBalanceDetail();
+  useRecordBalanceResultSeen(isYesterdayGame(game) ? game : null);
 
   // 보는 중에 마감 시각이 지나면 그 자리에서 마감 모양(남은 시간 숨김 · 강조 해제)으로 바꾼다.
   // 최종 집계는 다시 읽지 않는다 — 상세에 들어가면 최신 결과를 본다.

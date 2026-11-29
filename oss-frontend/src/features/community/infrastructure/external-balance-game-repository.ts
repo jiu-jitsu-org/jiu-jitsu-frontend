@@ -36,7 +36,7 @@ type BalanceGameOptionDto = {
 
 type BalanceGameDto = {
   contentId: number;
-  /** 판 타이틀(#682). 서버 계약 전이라 이름은 제안값 — 없거나 빈 값이면 타이틀 없는 판. */
+  /** 판 타이틀(#682, 최대 30자). 없는 지난 판은 null — 없거나 빈 값이면 타이틀 없는 판. */
   title?: string | null;
   endAt: string;
   serverTime: string;
@@ -52,6 +52,8 @@ type BalanceGameDto = {
   totalVoteCount: number;
   /** 미투표면 null. */
   myVote: BalanceOptionKey | null;
+  /** 결과를 봤는지(#685). 내가 투표한 끝난 판만 true/false, 그 밖은 null. */
+  resultSeen?: boolean | null;
   commentCount: number;
   /** 내가 댓글을 남겼는지. 비로그인은 false. */
   isCommented: boolean;
@@ -117,6 +119,8 @@ function toBalanceGame(dto: BalanceGameDto): BalanceGame {
     optionB: toBalanceGameOption(dto.optionB),
     totalVoteCount: dto.totalVoteCount ?? 0,
     myVote: dto.myVote ?? null,
+    // 서버(jiu-jitsu-backend#290)보다 먼저 나가도 화면이 뜨게 방어적으로 읽는다 — 없으면 모름(null)이라 어제 결과를 그리지 않는다.
+    resultSeen: dto.resultSeen ?? null,
     commentCount: dto.commentCount ?? 0,
     // 좋아요·댓글여부·알림·조회수는 나중에 추가된 계약이라 방어적으로 읽는다 — 배포 순서상 아직
     // 내려오지 않는 환경에서도 화면이 뜨는 편이 낫다(카운트 0 · 미선택으로 보인다. 종은 서버 기본인 켜짐).
@@ -175,6 +179,13 @@ export class ExternalBalanceGameRepository implements BalanceGameRepository {
       Envelope<{ contentId: number; viewCount: number }>
     >({ path: `${BALANCE_GAME_ENDPOINT_PATH}/${contentId}/views` });
     return response.data.viewCount;
+  }
+
+  async recordResultView(contentId: number): Promise<void> {
+    // 응답 data는 null이다 — 남겼는지만 안다.
+    await this.httpClient.post<Envelope<null>>({
+      path: `${BALANCE_GAME_ENDPOINT_PATH}/${contentId}/result-views`,
+    });
   }
 
   async getParticipated(query: BalanceGameListQuery): Promise<BalanceGameList> {

@@ -12,10 +12,9 @@ import {
 } from "@/features/community/presentation/balance/balance-countdown";
 import { BalanceHeroBoard } from "@/features/community/presentation/balance/balance-hero-board";
 import { balanceVotedSince } from "@/features/community/presentation/balance/balance-voted-at";
-import { markYesterdaySeen } from "@/features/community/presentation/balance/balance-yesterday";
 import { useBalanceVote } from "@/features/community/presentation/balance/use-balance-vote";
 import { useOpenBalanceDetail } from "@/features/community/presentation/balance/use-open-balance-detail";
-import type { BalanceYesterdayResult } from "@/features/community/application/get-balance-game-page-data";
+import { useRecordBalanceResultSeen } from "@/features/community/presentation/balance/use-record-balance-result-seen";
 import type { BalanceGame } from "@/features/community/domain/balance-game";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 import { Button } from "@/shared/ui/button";
@@ -72,12 +71,16 @@ export function BalanceGameSection({
 }: {
   initialGame: BalanceGame;
   /** 오늘 판보다 먼저 보여 줄 어제 판 결과(#681). 없으면 바로 오늘 판. */
-  initialYesterday?: BalanceYesterdayResult | null;
+  initialYesterday?: BalanceGame | null;
   /** 그날 게임을 처음 볼 때 히어로 인트로를 돌린다(#305 — balance-intro). */
   intro?: boolean;
 }) {
   const [game, setGame] = useState<BalanceGame | null>(initialGame);
   const [yesterday, setYesterday] = useState(initialYesterday);
+  // '오늘의 밸런스 게임 보기'로 넘긴 어제 판 — '봤음' 기록이 실패했거나 아직 가는 중에 화면이 갱신돼도 되살리지 않는다.
+  const [passedYesterdayId, setPassedYesterdayId] = useState<number | null>(
+    null,
+  );
 
   // SSR이 다시 돌아 새 seed가 내려오면(세션 복구 후 router.refresh 등) 그 값으로 갈아탄다.
   // 클라이언트 인스턴스는 살아 있어 state가 알아서 바뀌지 않는다.
@@ -87,7 +90,10 @@ export function BalanceGameSection({
     setGame(initialGame);
     // 새 seed에 어제 결과가 없으면(이미 '봤음'을 남겨서) 보던 어제 결과를 그대로 둔다 — 화면 갱신(router.refresh)이
     // 누르지도 않은 '오늘 판으로 넘어가기'를 대신하면 안 된다. 로그아웃은 useOnLogout이 걷는다.
-    if (initialYesterday) setYesterday(initialYesterday);
+    // 이미 넘긴 판이 다시 오면(기록 실패 · 진행 중) 되살리지 않는다.
+    if (initialYesterday && initialYesterday.contentId !== passedYesterdayId) {
+      setYesterday(initialYesterday);
+    }
   }
 
   // 재조회 중복 방지. 만료와 복귀가 같은 순간에 겹칠 수 있다.
@@ -162,12 +168,15 @@ export function BalanceGameSection({
 
   useOnLogin(() => {
     // 다른 계정으로 바뀌었으면 앞 계정의 어제 결과다 — 걷는다(새 계정의 어제 결과는 서버가 다시 그릴 때 온다).
+    // 넘긴 기록도 앞 계정 것이라 비운다 — 새 계정은 같은 판 결과를 아직 안 봤을 수 있다.
     setYesterday(null);
+    setPassedYesterdayId(null);
     void reload();
   });
   useOnLogout(() => {
     // 어제 결과는 내 투표 기록이라 로그아웃하면 걷는다.
     setYesterday(null);
+    setPassedYesterdayId(null);
     void reload();
   });
 
@@ -200,9 +209,11 @@ export function BalanceGameSection({
   if (yesterday && !game.closed) {
     return (
       <BalanceYesterdayBody
-        game={yesterday.game}
-        seenKey={yesterday.seenKey}
-        onNext={() => setYesterday(null)}
+        game={yesterday}
+        onNext={() => {
+          setPassedYesterdayId(yesterday.contentId);
+          setYesterday(null);
+        }}
       />
     );
   }
@@ -225,6 +236,8 @@ export function BalanceGameSection({
  *
  * 홈 맨 위는 매트 스코어보드 히어로(#305)다. 피드가 담긴 흰 판이 이 위를 덮고 올라오고, 내리면 판 맨 위
  * 칩 줄이 화면 위에 붙는다 — 접힌 바는 두지 않는다(칩 줄과 맨 위 자리를 다퉜다).
+ *
+ * 자정 ~ 00:30 교체 버퍼에 내가 투표한 판 결과가 보이면 '결과 봤음'을 남긴다(#685) — 다음 날 어제 결과로 다시 나오지 않는다.
  */
 function BalanceGameBody({
   game,
@@ -243,6 +256,7 @@ function BalanceGameBody({
     from: "balance_card",
   });
   const openDetail = useOpenBalanceDetail("balance_card");
+  useRecordBalanceResultSeen(game);
 
   return (
     <BalanceHeroBoard
@@ -259,36 +273,19 @@ function BalanceGameBody({
  * 어제 판 결과(#681) — 끝난 판이라 투표는 없다. 판 · 선택지 · 댓글 링크는 모두 어제 판 상세로 가고,
  * 판 아래 버튼이 오늘 판으로 넘긴다.
  *
- * 보인 순간 이 기기에 '봤음'을 남긴다 — 다음 홈 진입부터는 서버가 바로 오늘 판을 그린다. 앱이 홈을 숨긴 채
- * 미리 그려 두는 동안(#409)은 본 것이 아니라 처음 보일 때 남긴다.
+ * 보인 순간 서버에 '결과 봤음'을 남긴다(#685) — 다음 홈 진입부터는 어느 기기에서든 바로 오늘 판을 그린다. 앱이 홈을
+ * 숨긴 채 미리 그려 두는 동안(#409)은 본 것이 아니라 처음 보일 때 남긴다.
  */
 function BalanceYesterdayBody({
   game,
-  seenKey,
   onNext,
 }: {
   game: BalanceGame;
-  /** '봤음' 쿠키에 남길 값(어제 날짜 + 계정). */
-  seenKey: string;
   onNext: () => void;
 }) {
   const openDetail = useOpenBalanceDetail("balance_card");
   const open = () => openDetail(game.contentId);
-
-  useEffect(() => {
-    if (document.visibilityState === "visible") {
-      markYesterdaySeen(seenKey);
-      return;
-    }
-    function handleVisibility() {
-      if (document.visibilityState !== "visible") return;
-      markYesterdaySeen(seenKey);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    }
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () =>
-      document.removeEventListener("visibilitychange", handleVisibility);
-  }, [seenKey]);
+  useRecordBalanceResultSeen(game);
 
   return (
     <BalanceHeroBoard
