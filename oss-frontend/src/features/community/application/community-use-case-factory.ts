@@ -30,6 +30,7 @@ import { UnblockUserUseCase } from "@/features/community/application/unblock-use
 import { GetBalanceGameDetailUseCase } from "@/features/community/application/get-balance-game-detail";
 import { GetCurrentBalanceGameUseCase } from "@/features/community/application/get-current-balance-game";
 import { GetParticipatedBalanceGamesUseCase } from "@/features/community/application/get-participated-balance-games";
+import { RecordBalanceGameResultViewUseCase } from "@/features/community/application/record-balance-game-result-view";
 import {
   RecordBalanceGameViewUseCase,
   RecordPostViewUseCase,
@@ -280,6 +281,15 @@ export function createRecordBalanceGameViewUseCase(
   accessToken: string | null,
 ): RecordBalanceGameViewUseCase {
   return new RecordBalanceGameViewUseCase(
+    createBalanceGameRepository(accessToken),
+  );
+}
+
+/** 끝난 판 결과를 본 것으로 남긴다(#685). 로그인 전용이라 토큰을 강제한다. */
+export function createRecordBalanceGameResultViewUseCase(
+  accessToken: string,
+): RecordBalanceGameResultViewUseCase {
+  return new RecordBalanceGameResultViewUseCase(
     createBalanceGameRepository(accessToken),
   );
 }

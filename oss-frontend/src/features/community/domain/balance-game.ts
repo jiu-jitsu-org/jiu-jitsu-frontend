@@ -89,6 +89,14 @@ export type BalanceGame = {
   totalVoteCount: number;
   /** 내가 투표한 선택지. null이면 미투표. */
   myVote: BalanceOptionKey | null;
+  /**
+   * 이 판 결과를 봤는지(#685) — 서버 기록이라 기기를 바꿔도 같다.
+   *
+   * 내가 투표한 끝난 판만 true / false, 그 밖(비로그인 · 안 투표함 · 마감 전)은 null. false인 판 결과가 보이면
+   * '봤음'을 남긴다(POST result-views) — 홈 어제 결과는 false일 때만 그리고, 서버는 결과를 안 본 사람에게만 결과 알림을 보낸다.
+   * 아직 내려오지 않는 서버에서도 null이다.
+   */
+  resultSeen: boolean | null;
   /** 댓글 수. 0이면 "첫 댓글 남기러 가기"로 노출한다. */
   commentCount: number;
   /**
