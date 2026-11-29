@@ -31,7 +31,7 @@ import { useToast } from "@/shared/ui";
 
 const BELT_PATH = "/api/community/profile/belt";
 
-/** 계기가 생긴 화면이 계기를 넘겨 부른다. Provider 밖(띠를 묻지 않는 화면)에서는 아무것도 하지 않는다. */
+/** 계기가 생긴 화면이 계기를 넘겨 부른다. Provider 밖(벨트를 묻지 않는 화면)에서는 아무것도 하지 않는다. */
 const BeltPromptContext = createContext<(trigger: BeltPromptTrigger) => void>(
   () => {},
 );
@@ -41,14 +41,14 @@ export function useRequestBeltPrompt(): (trigger: BeltPromptTrigger) => void {
 }
 
 /**
- * 띠 묻기 시트의 계기·확인·저장을 맡는다 (#275, #276).
+ * 벨트 묻기 시트의 계기·확인·저장을 맡는다 (#275, #276).
  *
- * 띠·체급 필수 입력 알럿 대신(#270·#274) 활동한 직후에 띠만 가볍게 묻는다. 지금 계기는 두 가지다.
+ * 벨트·체급 필수 입력 알럿 대신(#270·#274) 활동한 직후에 벨트만 가볍게 묻는다. 지금 계기는 두 가지다.
  * - 글을 등록한 직후: 작성 화면이 상세로 넘어가며 남긴 표시(markBeltPromptAfterPost)를 상세가 소비한다.
  * - 댓글을 남긴 직후: 댓글 입력 바가 useRequestBeltPrompt()로 부른다.
  * 다른 회원 프로필은 앱 화면이라(OPEN_USER_PROFILE) 그 계기는 네이티브 몫이다.
  *
- * 띄우기 전에 노출 규칙(7일·하루 1번, belt-prompt-policy)을 보고, 서버에 띠가 없을 때만 연다.
+ * 띄우기 전에 노출 규칙(7일·하루 1번, belt-prompt-policy)을 보고, 서버에 벨트가 없을 때만 연다.
  */
 export function BeltPromptProvider({
   postId,
@@ -108,8 +108,8 @@ export function BeltPromptProvider({
         body: JSON.stringify(belt),
       });
       if (!response.ok) {
-        // 시트는 열어 둔다 — 고른 띠를 그대로 두고 다시 누를 수 있게.
-        toast.show("띠를 저장하지 못했어요", {
+        // 시트는 열어 둔다 — 고른 벨트를 그대로 두고 다시 누를 수 있게.
+        toast.show("벨트를 저장하지 못했어요", {
           tone: "error",
           error: { status: response.status },
         });
@@ -118,14 +118,14 @@ export function BeltPromptProvider({
       setOpen(false);
       trackBeltPrompt("save", triggerRef.current);
       trackBeltUpdate(belt);
-      toast.show("내 띠를 저장했어요", { tone: "success" });
-      // 다른 웹뷰(홈 피드 · 대회 탭)가 다시 보일 때 내 띠를 다시 읽게 남긴다(#542).
+      toast.show("내 벨트를 저장했어요", { tone: "success" });
+      // 다른 웹뷰(홈 피드 · 대회 탭)가 다시 보일 때 내 벨트를 다시 읽게 남긴다(#542).
       markMyBeltChanged(belt);
-      // 작성자 줄의 띠를 서버 값으로 다시 그린다.
+      // 작성자 줄의 벨트를 서버 값으로 다시 그린다.
       router.refresh();
     } catch (error) {
-      console.error("[belt-prompt] 띠 저장 실패:", error);
-      toast.show("띠를 저장하지 못했어요", { tone: "error" });
+      console.error("[belt-prompt] 벨트 저장 실패:", error);
+      toast.show("벨트를 저장하지 못했어요", { tone: "error" });
     } finally {
       setSaving(false);
     }
@@ -145,10 +145,10 @@ export function BeltPromptProvider({
 }
 
 /**
- * 지금 띠를 물어야 하는가 — 노출 규칙을 통과하고, 서버에 띠가 확실히 없을(null) 때만 true.
+ * 지금 벨트를 물어야 하는가 — 노출 규칙을 통과하고, 서버에 벨트가 확실히 없을(null) 때만 true.
  *
- * 띠가 있으면 묻지 않는다. 확인이 실패하면(비로그인 401·네트워크·읽을 수 없는 응답) 그날의 기회를
- * 쓰지 않고 다음 계기로 넘긴다 — 띠가 있는지 없는지 알아낸 경우만 확인으로 친다.
+ * 벨트가 있으면 묻지 않는다. 확인이 실패하면(비로그인 401·네트워크·읽을 수 없는 응답) 그날의 기회를
+ * 쓰지 않고 다음 계기로 넘긴다 — 벨트가 있는지 없는지 알아낸 경우만 확인으로 친다.
  */
 async function needsBeltPrompt(): Promise<boolean> {
   if (!canCheckBeltPrompt()) return false;
@@ -165,7 +165,7 @@ async function needsBeltPrompt(): Promise<boolean> {
     markBeltPromptChecked();
     return belt === null;
   } catch (error) {
-    console.error("[belt-prompt] 띠 확인 실패:", error);
+    console.error("[belt-prompt] 벨트 확인 실패:", error);
     return false;
   }
 }

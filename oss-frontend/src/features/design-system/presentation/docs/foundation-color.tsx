@@ -239,13 +239,13 @@ function isDarkHex(hex: string, base = "#ffffff"): boolean {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.6;
 }
 
-/** 띠 한 칸의 폭 — 가장 긴 계열(cool-gray)에 맞춰 모든 계열의 단계가 같은 폭으로 줄 선다. */
+/** 벨트 한 칸의 폭 — 가장 긴 계열(cool-gray)에 맞춰 모든 계열의 단계가 같은 폭으로 줄 선다. */
 const RAMP_COLUMNS = Math.max(
   ...groupBy(primitiveTokens, (t) => primitiveFamily(t.name)).map(([, list]) => list.length),
 );
 
 /**
- * 한 색 계열을 이어 붙인 띠 한 줄 — 칸 안에 단계, hex는 칸에 손을 올리면 보인다.
+ * 한 색 계열을 이어 붙인 벨트 한 줄 — 칸 안에 단계, hex는 칸에 손을 올리면 보인다.
  * (AI용 복사에는 hex까지 들어가게 화면에 안 보이는 글로 함께 둔다.)
  * 반투명 흰색은 흰 바탕에서 안 보여 짙은 바탕 위에 얹는다.
  */

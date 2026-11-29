@@ -34,7 +34,7 @@ export type BoardListPageDataResult =
  * 세션이 어긋나므로, "session-expired"만 알리고 실제 조회는 클라이언트로 위임한다. 클라이언트는
  * bffFetch로 다시 조회하면서 A0003을 네이티브 갱신·재시도로 복구해 인증 상태로 목록을 채운다.
  *
- * sampleBelts는 `next dev`에서만 받아들인다 — 작성자에 예시 띠·그랄을 얹는다(belt-avatar-sample).
+ * sampleBelts는 `next dev`에서만 받아들인다 — 작성자에 예시 벨트·그랄을 얹는다(belt-avatar-sample).
  */
 export async function getBoardListPageData(
   query: BoardListQuery,

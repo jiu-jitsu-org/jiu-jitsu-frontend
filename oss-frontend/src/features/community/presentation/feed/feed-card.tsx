@@ -58,7 +58,7 @@ export type FeedAuthor = {
   name: string;
   /** 프로필 이미지 URL. 없으면 빈 원 플레이스홀더. */
   avatarUrl?: string;
-  /** 띠·그랄(#265). 사진 둘레에 띠를 그린다(BeltAvatar). 없으면 회색 점선. */
+  /** 벨트·그랄(#265). 사진 둘레에 벨트를 그린다(BeltAvatar). 없으면 회색 점선. */
   belt?: Belt | null;
   /** 관장·사범 인증(#272). true면 닉네임 뒤에 인증 배지를 붙인다. */
   isCoach?: boolean;
@@ -200,10 +200,10 @@ export function FeedCard({
           menu={menu}
         />
       )}
-      {/* 헤더행 → 제목행 8(mt-2). 헤더 높이는 띠 아바타(32)가 정한다. 붙여 두면 제목이 작성자 줄에 딸려 보여서,
+      {/* 헤더행 → 제목행 8(mt-2). 헤더 높이는 벨트 아바타(32)가 정한다. 붙여 두면 제목이 작성자 줄에 딸려 보여서,
           제목→메타(4)보다 넓게 띄워 "누가"와 "무엇"을 가른다.
           작성자 행을 감추면 제목행이 카드 맨 위이고 ⋮가 그 우측에 붙는다.
-          시각 보정: 동그란 띠 아바타는 왼쪽 끝이 한 점이라 같은 x에 둔 글줄이 왼쪽으로 튀어 보인다 → 글줄만 2 들인다. */}
+          시각 보정: 동그란 벨트 아바타는 왼쪽 끝이 한 점이라 같은 x에 둔 글줄이 왼쪽으로 튀어 보인다 → 글줄만 2 들인다. */}
       <FeedCardBody
         className={hideAuthor ? undefined : "mt-2 pl-0.5"}
         title={title}
@@ -250,7 +250,7 @@ function FeedCardAvatar({
   className = "size-6",
 }: {
   avatarUrl?: string;
-  /** 크기. 띠 아바타 안에서는 사진 칸을 꽉 채운다(size-full). */
+  /** 크기. 벨트 아바타 안에서는 사진 칸을 꽉 채운다(size-full). */
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -317,7 +317,7 @@ export function FeedCardHeader({
   const authorContent = (
     <>
       {/* key=URL: 아바타 URL이 바뀌면 컴포넌트를 재마운트해 폴백 상태(failed)를 초기화한다.
-          사진 둘레에 띠를 그린다(#265, 사진 24 · 틈 1 · 테두리 3 = 32). 띠가 없으면 회색 점선.
+          사진 둘레에 벨트를 그린다(#265, 사진 24 · 틈 1 · 테두리 3 = 32). 벨트가 없으면 회색 점선.
           36은 닉네임(14)보다 너무 커 보여 한 단계 줄였다 — 글 상세·댓글도 같은 32로 맞춘다(#299). */}
       <BeltAvatar belt={author.belt ?? null} size="card">
         <FeedCardAvatar
@@ -349,7 +349,7 @@ export function FeedCardHeader({
 
   return (
     // 헤더는 items-start: user-header 묶음을 카드 헤더 좌상단에 붙인다.
-    // 띠 아바타(32)가 헤더 높이를 결정하고, 더보기 버튼(28)은 위쪽 정렬로 남는다.
+    // 벨트 아바타(32)가 헤더 높이를 결정하고, 더보기 버튼(28)은 위쪽 정렬로 남는다.
     <header className="flex items-start">
       {/* user-header: 아바타·닉네임 묶음. 좌상단 정렬, 묶음 내부는 수직 가운데.
           날짜는 제목 아래 메타행(카테고리·날짜)으로 이동했다(#177).

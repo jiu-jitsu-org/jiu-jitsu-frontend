@@ -73,7 +73,7 @@ export const OutboundMessageType = {
   // 대회 기록 남기기(jiu-jitsu-frontend#368 · jiu-jitsu-ios#252). 끝난 대회 상세의 "내 기록에 남기기"가 보낸다.
   // 앱의 대회 정보 추가 흐름을 대회 이름·연도를 채운 채로 연다. 지원 목록에 있을 때만 보낸다.
   OPEN_COMPETITION_RECORD: "OPEN_COMPETITION_RECORD",
-  // 대회 탭 머리 색(앱이 그리는 '대회' 제목 줄과 상태바). 웹 맨 위에 내 띠 색 그라데이션이 깔리면, 그 맨 윗색을
+  // 대회 탭 머리 색(앱이 그리는 '대회' 제목 줄과 상태바). 웹 맨 위에 내 벨트 색 그라데이션이 깔리면, 그 맨 윗색을
   // 보내 앱 머리를 같은 색으로 칠해 이음매를 없앤다. 스크롤로 그라데이션이 올라가면 옅어진 색을 다시 보내고,
   // 다 사라지면 color:null(앱 기본색). 구버전 앱은 모르므로 지원 목록에 있을 때만 보낸다.
   COMPETITION_HEADER_TINT: "COMPETITION_HEADER_TINT",
@@ -118,8 +118,8 @@ export const InboundMessageType = {
   SELECT_SHEET_RESULT: "SELECT_SHEET_RESULT",
   // PICK_PHOTOS의 결과. 취소하면 files가 빈 배열이다.
   PHOTOS_PICKED: "PHOTOS_PICKED",
-  // 내 프로필(띠 · 닉네임 · 사진 등)을 앱에서 바꿨음(jiu-jitsu-frontend#413 · #686). 앱에서 저장한 뒤 떠 있는 모든 웹뷰에 보낸다.
-  // 웹은 내 띠를 다시 읽고, 띠가 그대로여도 화면을 한 번 새로 그린다(닉네임 · 사진). payload 없음. 이 메시지가 없어도 웹뷰가 다시 보일 때
+  // 내 프로필(벨트 · 닉네임 · 사진 등)을 앱에서 바꿨음(jiu-jitsu-frontend#413 · #686). 앱에서 저장한 뒤 떠 있는 모든 웹뷰에 보낸다.
+  // 웹은 내 벨트를 다시 읽고, 벨트가 그대로여도 화면을 한 번 새로 그린다(닉네임 · 사진). payload 없음. 이 메시지가 없어도 웹뷰가 다시 보일 때
   // 한 번 더 확인하므로(MyBeltWatcher) 구버전 앱에서도 결국 맞춰진다 — 이 메시지는 가려지지 않은 화면을 위한 것이다.
   PROFILE_UPDATED: "PROFILE_UPDATED",
   // 앱에서 회원 차단·해제가 바뀌었음(jiu-jitsu-frontend#488, 남의 프로필 ⋯ 메뉴 — jiu-jitsu-ios#328). 떠 있는 모든 웹뷰에 보낸다.

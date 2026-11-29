@@ -34,14 +34,14 @@ function stopDetailLinks(event: MouseEvent<HTMLElement>) {
   }
 }
 
-/* ───────────────────────── 띠 아바타 ───────────────────────── */
+/* ───────────────────────── 벨트 아바타 ───────────────────────── */
 
 const RANK_LABEL: Record<BeltRank, string> = {
-  white: "흰띠",
-  blue: "파란띠",
-  purple: "보라띠",
-  brown: "갈색띠",
-  black: "검은띠",
+  white: "화이트 벨트",
+  blue: "블루 벨트",
+  purple: "퍼플 벨트",
+  brown: "브라운 벨트",
+  black: "블랙 벨트",
 };
 
 export function BeltAvatarDoc() {
@@ -52,15 +52,15 @@ export function BeltAvatarDoc() {
       id={D}
       meta={[
         { label: "쓰는 곳", value: `4곳 (${USAGE_DATE})` },
-        { label: "띠", value: 5 },
+        { label: "벨트", value: 5 },
         { label: "그랄", value: "0~4" },
         { label: "크기", value: 2 },
       ]}
     >
       <H doc={D} id="overview">개요</H>
       <P>
-        프로필 사진 둘레에 띠 색을 두르고, 띠 끝 검은 칸에 그랄(줄) 수를 새긴다(#265). 글 작성자 줄 ·
-        댓글 · 피드 카드 · 띠 고르기 시트가 같은 부품(<Code>BeltAvatar</Code>)을 쓴다. 띠를 안 정한
+        프로필 사진 둘레에 벨트 색을 두르고, 벨트 끝 검은 칸에 그랄(줄) 수를 새긴다(#265). 글 작성자 줄 ·
+        댓글 · 피드 카드 · 벨트 고르기 시트가 같은 부품(<Code>BeltAvatar</Code>)을 쓴다. 벨트를 안 정한
         회원은 회색 점선.
       </P>
       <Stage className="gap-6">
@@ -77,7 +77,7 @@ export function BeltAvatarDoc() {
       </Stage>
 
       <H doc={D} id="variants">변형</H>
-      <Sub>그랄 0~4 (파란띠)</Sub>
+      <Sub>그랄 0~4 (블루 벨트)</Sub>
       <Stage className="gap-6">
         {([0, 1, 2, 3, 4] as const).map((grau) => (
           <div key={grau} className="flex flex-col items-center gap-2">
@@ -91,7 +91,7 @@ export function BeltAvatarDoc() {
           <BeltAvatar belt={null} size="large">
             <Avatar className="size-full" iconSize={32} />
           </BeltAvatar>
-          <span className="text-label-m text-text-tertiary">띠 없음</span>
+          <span className="text-label-m text-text-tertiary">벨트 없음</span>
         </div>
       </Stage>
 
@@ -105,14 +105,14 @@ export function BeltAvatarDoc() {
             <BeltAvatar key="c" belt={{ rank: "purple", grau: 2 }}>
               <Avatar className="size-full" iconSize={16} />
             </BeltAvatar>,
-            "피드 카드 · 글 상세 · 댓글 작성자 줄(사진 24 + 틈 1 + 띠 3)",
+            "피드 카드 · 글 상세 · 댓글 작성자 줄(사진 24 + 틈 1 + 벨트 3)",
           ],
           [
             "large · 80",
             <BeltAvatar key="l" belt={{ rank: "purple", grau: 2 }} size="large">
               <Avatar className="size-full" iconSize={32} />
             </BeltAvatar>,
-            "띠 고르기 시트 미리보기(사진 64 + 틈 3 + 띠 5)",
+            "벨트 고르기 시트 미리보기(사진 64 + 틈 3 + 벨트 5)",
           ],
         ]}
       />
@@ -128,30 +128,30 @@ export function BeltAvatarDoc() {
             <CoachBadge />
           </div>
         }
-        goodNote="띠는 둘레로만 — 이름 옆에는 사범 인증 배지 하나만 붙인다."
+        goodNote="벨트는 둘레로만 — 이름 옆에는 사범 인증 배지 하나만 붙인다."
         bad={
           <div className="flex items-center gap-2">
             <BeltAvatar belt={{ rank: "black", grau: 1 }}>
               <Avatar className="size-full" iconSize={16} />
             </BeltAvatar>
             <span className="text-body-s text-text-primary">관장님</span>
-            <span className="text-label-m text-text-tertiary">검은띠 1그랄</span>
+            <span className="text-label-m text-text-tertiary">블랙 벨트 1그랄</span>
           </div>
         }
-        badNote="둘레가 이미 띠를 말한다 — 글로 또 쓰면 같은 말을 두 번 한다."
+        badNote="둘레가 이미 벨트를 말한다 — 글로 또 쓰면 같은 말을 두 번 한다."
       />
 
       <H doc={D} id="spec">스펙</H>
       <DocTable
         cols="120px minmax(0,1fr)"
-        head={["띠", "색"]}
+        head={["벨트", "색"]}
         rows={ranks.map((rank) => [
           RANK_LABEL[rank],
           <Dot key={rank} token={`my-profile-header-bg-${rank}`} withName />,
         ])}
       />
       <P>
-        띠 색은 MY 프로필 머리 색 토큰을 같이 쓴다. 띠 없음 점선은 <Code>cool-gray-200</Code>.
+        벨트 색은 MY 프로필 머리 색 토큰을 같이 쓴다. 벨트 없음 점선은 <Code>cool-gray-200</Code>.
       </P>
     </DocPage>
   );
@@ -303,7 +303,7 @@ export function FeedCardDoc() {
     >
       <H doc={D} id="overview">개요</H>
       <P>
-        커뮤니티 글 한 장 — 머리(띠 아바타 · 닉네임 · ⋮) · 본문(제목 · 카테고리 · 시간 · 두 줄 미리보기) ·
+        커뮤니티 글 한 장 — 머리(벨트 아바타 · 닉네임 · ⋮) · 본문(제목 · 카테고리 · 시간 · 두 줄 미리보기) ·
         사진 · 반응(댓글 · 좋아요 · 저장). 아래 글은 지어낸 견본이다 — 좋아요·저장은 눌러 볼 수 있다.
       </P>
       <Stage device>
@@ -329,7 +329,7 @@ export function FeedCardDoc() {
         cols="140px minmax(0,1fr)"
         head={["조각", "부품"]}
         rows={[
-          ["머리", "FeedCardHeader — 띠 아바타(card) · 닉네임 · 사범 배지 · ⋮"],
+          ["머리", "FeedCardHeader — 벨트 아바타(card) · 닉네임 · 사범 배지 · ⋮"],
           ["본문", "FeedCardBody — 제목 · 카테고리 · 상대 시간(RelativeTime) · 미리보기"],
           ["사진", "FeedCardImages — 1장이면 그대로, 여러 장이면 대표 1장 + '+N'"],
           ["반응", "FeedCardReactions — 댓글 · 좋아요 · 저장(누르면 톡 튀는 반응 움직임)"],

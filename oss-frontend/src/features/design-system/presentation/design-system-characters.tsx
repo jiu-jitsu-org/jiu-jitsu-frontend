@@ -11,18 +11,18 @@ import {
 } from "./design-system-belt-emotion-data";
 
 /**
- * /ds › 캐릭터 — 흩어져 있던 띠 캐릭터를 한곳에서 본다(#316).
+ * /ds › 캐릭터 — 흩어져 있던 벨트 캐릭터를 한곳에서 본다(#316).
  *
  * 그림은 public/images/characters의 축소본이다. 원본은 design-assets와 iOS 레포에 그대로 있다.
  * 새 캐릭터를 만들면 여기에 넣고, '아직 없는 것'에서 뺀다.
  */
 
 const BELT_LABELS: Record<BeltRank, string> = {
-  white: "흰띠",
-  blue: "파란띠",
-  purple: "보라띠",
-  brown: "갈색띠",
-  black: "검은띠",
+  white: "화이트 벨트",
+  blue: "블루 벨트",
+  purple: "퍼플 벨트",
+  brown: "브라운 벨트",
+  black: "블랙 벨트",
 };
 
 const RANKS = Object.keys(BELT_LABELS) as BeltRank[];
@@ -95,8 +95,8 @@ const MISSING = [
   "자세 몸통의 얼굴 — 자세 그림에는 눈·입이 없어 이대로는 캐릭터로 쓸 수 없다",
   "테이크다운 · 스윕 · 조르기 자세 — 최종 몸통에 없다. 스윕은 제미나이가 세 번 모두 거절했다",
   "입 그림 — 로그인 캐릭터는 눈만 있고 입은 따로 없다",
-  "띠 색 × 표정 조합 — 로그인 캐릭터는 색마다 눈이 하나로 고정이고, 감정 몸짓은 흰 띠만 있다",
-  "웹 화면의 띠 색별 캐릭터 — 웹에서 쓰는 캐릭터는 밸런스 게임 A·B와 프로필 띠 링뿐이다",
+  "벨트 색 × 표정 조합 — 로그인 캐릭터는 색마다 눈이 하나로 고정이고, 감정 몸짓은 화이트 벨트만 있다",
+  "웹 화면의 벨트 색별 캐릭터 — 웹에서 쓰는 캐릭터는 밸런스 게임 A·B와 프로필 벨트 링뿐이다",
 ];
 
 export function CharacterSection() {
@@ -131,7 +131,7 @@ export function CharacterSection() {
 
       <Group
         title="감정 몸짓"
-        note="흰 띠 · 25자세 · 휘는 방향과 앞뒤 거리로 감정 · 기본 표정을 얹음(iOS BeltCharacter와 같은 자리)"
+        note="화이트 벨트 · 25자세 · 휘는 방향과 앞뒤 거리로 감정 · 기본 표정을 얹음(iOS BeltCharacter와 같은 자리)"
       >
         <Grid className="grid-cols-3 sm:grid-cols-5">
           {BELT_EMOTION_POSES.map((pose) => {
@@ -142,7 +142,7 @@ export function CharacterSection() {
                 className="flex flex-col items-center gap-2 rounded-12 bg-surface-field-subtle p-3"
               >
                 <div className="flex h-40 w-full items-end justify-center">
-                  {/* 높이가 아니라 폭으로 크기를 정해야 좁은 칸에서도 그림과 상자 비율이 같아 표정이 띠에 붙는다 */}
+                  {/* 높이가 아니라 폭으로 크기를 정해야 좁은 칸에서도 그림과 상자 비율이 같아 표정이 벨트에 붙는다 */}
                   <div
                     className="relative"
                     style={{
@@ -186,7 +186,7 @@ export function CharacterSection() {
 
       <Group
         title="표정"
-        note="눈·눈꺼풀·눈썹 · 26개 · 깜빡임 등 짧은 움직임 포함 · 검은 띠 위에 얹음"
+        note="눈·눈꺼풀·눈썹 · 26개 · 깜빡임 등 짧은 움직임 포함 · 블랙 벨트 위에 얹음"
       >
         <Grid className="grid-cols-3 sm:grid-cols-6">
           {BELT_EMOTION_FACES.map(({ id, label }) => (
@@ -294,7 +294,7 @@ export function CharacterSection() {
         </Grid>
       </Group>
 
-      <Group title="프로필 띠 링" note="피드·글 상세·댓글 · 5색 + 그랄 0~4">
+      <Group title="프로필 벨트 링" note="피드·글 상세·댓글 · 5색 + 그랄 0~4">
         <div className="flex flex-wrap items-center gap-4">
           {RANKS.flatMap((rank) =>
             ([0, 4] as const).map((grau) => (
@@ -305,7 +305,7 @@ export function CharacterSection() {
               />
             )),
           )}
-          <RingSample belt={null} label="띠 없음" />
+          <RingSample belt={null} label="벨트 없음" />
         </div>
       </Group>
 
@@ -334,7 +334,7 @@ export function CharacterSection() {
         </div>
       </Group>
 
-      <Group title="실사 띠" note="원본 보관 · 5색">
+      <Group title="실사 벨트" note="원본 보관 · 5색">
         <div className="flex flex-col gap-3">
           {RANKS.map((rank) => (
             <div key={rank} className="flex items-center gap-3">

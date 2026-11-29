@@ -1,4 +1,4 @@
-// 감정 몸짓(흰 띠)과 표정. 얼굴 자리 값은 iOS 레포 design/belt-poses/export-web.py 가 몸 그림의 검은 띠를 재서 만든다.
+// 감정 몸짓(화이트 벨트)과 표정. 얼굴 자리 값은 iOS 레포 design/belt-poses/export-web.py 가 몸 그림의 블랙 벨트를 재서 만든다.
 
 export type BeltEmotionFace = { id: string; label: string; aspect: number };
 
@@ -8,12 +8,12 @@ export type BeltEmotionPose = {
   note: string;
   /** 그림 가로/세로 */
   aspect: number;
-  /** 검은 띠 가운데(그림 비율) */
+  /** 블랙 벨트 가운데(그림 비율) */
   x: number;
   y: number;
-  /** 띠 폭(그림 가로 비율) */
+  /** 벨트 폭(그림 가로 비율) */
   width: number;
-  /** 띠 기울기(도) */
+  /** 벨트 기울기(도) */
   angle: number;
   /** 몸이 기운 쪽: 1 오른쪽, -1 왼쪽 */
   lean: 1 | -1;

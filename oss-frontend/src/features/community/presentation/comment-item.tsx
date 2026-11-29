@@ -112,13 +112,13 @@ export function CommentItem({
     <li ref={arriveRef} className={cn("flex gap-1", isReply && "-ml-7")}>
       {isReply ? (
         // 위에서 내려와 오른쪽으로 꺾이는 연결선 — 이 행이 위 댓글의 대댓글임을 나타낸다.
-        // 띠 아바타(32)라 4 내려 꺾이는 끝(아이콘 가운데 12)을 아바타 가운데(16)에 맞춘다.
+        // 벨트 아바타(32)라 4 내려 꺾이는 끝(아이콘 가운데 12)을 아바타 가운데(16)에 맞춘다.
         <ReplyBranchIcon
           size={24}
           className="mt-1 shrink-0 self-start text-comment-thread-line-stroke"
         />
       ) : null}
-      {/* 홈 피드 카드와 같이 사진 24 + 띠 = 32로 그린다(#265·#299, 띠가 없으면 회색 점선). 프로필 행·분기 아이콘도 이 높이에 맞춘다.
+      {/* 홈 피드 카드와 같이 사진 24 + 벨트 = 32로 그린다(#265·#299, 벨트가 없으면 회색 점선). 프로필 행·분기 아이콘도 이 높이에 맞춘다.
           로드 실패 시 기본 상태 폴백.
           아바타·닉네임을 누르면 작성자 프로필을 연다(앱에서 내 댓글은 MY 탭) — 둘이 떨어져 있어 각각 감싸고,
           아바타는 닉네임과 같은 동작이라 탭 순서·스크린리더에서는 뺀다(decorative). */}
@@ -139,7 +139,7 @@ export function CommentItem({
         </BeltAvatar>
       </AuthorProfileLink>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* 프로필 행: 높이를 띠 아바타와 같게(32) 두고 items-center → 아이콘 기준 수직 가운데.
+        {/* 프로필 행: 높이를 벨트 아바타와 같게(32) 두고 items-center → 아이콘 기준 수직 가운데.
             닉네임↔날짜 간격 6(gap-1.5). */}
         <div className="flex h-8 items-center gap-1.5">
           {/* 닉네임: Body S(14) — 홈 카드 닉네임과 같은 크기(#299), 본문(14)과 같은 크기라도 Medium·진한 색으로 앞선다.

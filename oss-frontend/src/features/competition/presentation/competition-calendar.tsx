@@ -297,7 +297,7 @@ export function CompetitionCalendar({
   const selectedLabel = dayLabel(selected, currentYear);
 
   return (
-    // relative: 위에 깔린 띠 색 그라데이션(CompetitionTopTint, absolute·z 없음)보다 위에 그린다(#466).
+    // relative: 위에 깔린 벨트 색 그라데이션(CompetitionTopTint, absolute·z 없음)보다 위에 그린다(#466).
     // 위치 지정이 없으면 CSS 그리는 순서상 그라데이션 아래로 깔려 달력 위쪽이 덮인다 — 목록의 달 묶음과 같은 방식.
     // 끝 여백은 홈 피드와 같은 탭 바 여백 — 고른 날의 마지막 대회가 앱 탭 바에 가리지 않게(#487).
     <div className={cn("relative", TAB_BAR_CLEARANCE)}>
@@ -482,7 +482,7 @@ const PICKER_YEAR_SPAN = 2;
 const PEEK_DELAY_MS = 250;
 
 /**
- * 달 고르기 시트 안쪽 — 왼쪽 연도 · 오른쪽 월 휠(띠 고르기 시트와 같은 휠·같은 배치) + 그 달 대회 수 + 이동 버튼.
+ * 달 고르기 시트 안쪽 — 왼쪽 연도 · 오른쪽 월 휠(벨트 고르기 시트와 같은 휠·같은 배치) + 그 달 대회 수 + 이동 버튼.
  *
  * 지난 달은 고를 수 없다(달력이 지난 날을 막는 것과 같다) — 올해를 고르면 월 휠은 이번 달부터다.
  * 휠이 가리키는 달의 대회 수를 미리 받아 아래 한 줄로 알려 준다. 아직 대회가 없는 달도 고를 수 있다.
@@ -543,7 +543,7 @@ function MonthPickerBody({
 
   return (
     <>
-      {/* 좌우 휠: 왼쪽 연도 · 오른쪽 월, 사이 24, 가운데 정렬(띠 고르기 시트와 같은 배치). */}
+      {/* 좌우 휠: 왼쪽 연도 · 오른쪽 월, 사이 24, 가운데 정렬(벨트 고르기 시트와 같은 배치). */}
       <div className="mt-5 flex justify-center gap-6">
         <WheelPicker
           label="연도"

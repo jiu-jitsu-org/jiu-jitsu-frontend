@@ -102,7 +102,7 @@ export function MonthSection({
         className={hideHeading ? "sr-only" : MONTH_HEADING_CLASS}
       >
         {/* 세로 줄은 달 머리 칸과 날짜 아래 칸에만 긋는다 — 날짜 뒤는 비워 둬, 날짜 칸에 바탕을 깔지 않아도
-            줄이 날짜에서 끊겨 보인다(맨 위 띠 색 그라데이션 위에서 흰 네모가 생기지 않게). */}
+            줄이 날짜에서 끊겨 보인다(맨 위 벨트 색 그라데이션 위에서 흰 네모가 생기지 않게). */}
         {!hideHeading && (
           <span
             aria-hidden
@@ -161,7 +161,7 @@ export function CompetitionRow({
   return (
     <li className="relative flex items-start gap-2">
       {/* 세로 줄은 날짜 아래(top-14)에서 시작해 줄 사이 간격(gap-3·pb-3)까지 이어, 다음 날짜 위에서 멈춘다.
-          날짜 칸은 바탕 없이 글자만 — 바탕을 깔면 맨 위 띠 색 그라데이션 위에서 흰 네모로 보인다. */}
+          날짜 칸은 바탕 없이 글자만 — 바탕을 깔면 맨 위 벨트 색 그라데이션 위에서 흰 네모로 보인다. */}
       {timeline && (
         <span
           aria-hidden

@@ -15,7 +15,7 @@ export type CompetitionStory = {
   author: string;
   /** 글쓴이 프로필 사진 — 없으면 null(기본 아바타) */
   authorAvatarUrl: string | null;
-  /** 글쓴이 띠 — 안 정했으면 null(회색 점선) */
+  /** 글쓴이 벨트 — 안 정했으면 null(회색 점선) */
   authorBelt: Belt | null;
   /** 첫 사진 — 없으면 null */
   imageUrl: string | null;

@@ -134,7 +134,7 @@ export function CompetitionListView({
   today: string;
   /** 다가오는(접수 예정·접수 중·접수 마감) 내 관심 대회 — 곧 마감·곧 열려요 배너 후보(#396). */
   interestedUpcoming: CompetitionListItem[];
-  /** 내 띠 — 위 그라데이션 색. 없으면 흰띠. */
+  /** 내 벨트 — 위 그라데이션 색. 없으면 화이트 벨트. */
   myBeltRank: BeltRank | null;
   /** 끝난 지 며칠 안 된 내 관심 대회 묶음(#403) — 배너 자리의 결과 남기기 배너. */
   endedInterested: ResultCardGroup[];
@@ -167,7 +167,7 @@ export function CompetitionListView({
   const signedIn = useIsSignedIn();
   // 다른 계정으로 바뀌면 signedIn은 그대로라 이 값으로 가른다(#511).
   const { loginCount } = useAuth();
-  // 서버가 띠를 못 받아 흰띠로 그렸어도 화면에서 다시 읽어 내 띠로 바로잡는다(#388).
+  // 서버가 벨트를 못 받아 화이트 벨트로 그렸어도 화면에서 다시 읽어 내 벨트로 바로잡는다(#388).
   const beltRank = useMyBeltRank(myBeltRank, signedIn);
   const { guard } = useLoginGuard();
   const toast = useToast();
@@ -523,7 +523,7 @@ export function CompetitionListView({
   const banner = bannerEntered ? decidedBanner : null;
   // ✕를 눌러 접히는 중인 배너 — 접히는 0.5초 동안 ✕를 또 눌러도 움직임이 겹치지 않게 막는다(그라데이션과는 무관).
   const [closingKey, setClosingKey] = useState<string | null>(null);
-  // 위 그라데이션(내 띠 색, 로그인 전·띠를 모르면 흰띠 색)은 배너가 없어도 늘 깐다 — 관심 대회가 없어도
+  // 위 그라데이션(내 벨트 색, 로그인 전·벨트를 모르면 화이트 벨트 색)은 배너가 없어도 늘 깐다 — 관심 대회가 없어도
   // 대회 탭 맨 위는 같은 얼굴이다. 배너 자리가 정해진 뒤(서버 그림·첫 그림이 지난 뒤) 한 번 옅게 들어오고,
   // 배너를 닫거나 달력으로 바꿔도 걷지 않는다.
   const tintShown = bannerSlot.ready ? true : null;
@@ -694,7 +694,7 @@ export function CompetitionListView({
 
   return (
     <>
-      {/* 앱 머리줄 뒤까지 깔린 웹이면 맨 위를 머리줄 높이만큼 비운다(띠 색이 깔린 동안 앱 머리는 띠 색). */}
+      {/* 앱 머리줄 뒤까지 깔린 웹이면 맨 위를 머리줄 높이만큼 비운다(벨트 색이 깔린 동안 앱 머리는 벨트 색). */}
       <div aria-hidden className="top-glass-spacer" />
       <CompetitionTopTint
         rank={beltRank ?? "white"}
@@ -704,10 +704,10 @@ export function CompetitionListView({
         barRef={filterBarBackgroundRef}
       />
       {/* 필터 줄: 좌우 16 · 칩 간격 8, 넘치면 가로 스크롤(스크롤바 숨김) — 글쓰기 카테고리 칩 줄과 같은 규격.
-          바탕은 꽉 채워(띠 색이 깔려 있으면 그 자리의 그라데이션 구간 — CompetitionTopTint가 칠한다, 아니면 목록 바탕색) 아래로 지나가는 카드·배너가
+          바탕은 꽉 채워(벨트 색이 깔려 있으면 그 자리의 그라데이션 구간 — CompetitionTopTint가 칠한다, 아니면 목록 바탕색) 아래로 지나가는 카드·배너가
           줄 뒤로 깔끔히 숨게 하고, 줄 아래 끝 16px(줄 안 8 + 밖 8)에서만 완만하게(ease) 지워 선 없이 목록으로 녹아들게 한다.
-          앱이 유리 면을 알면(useNativeTopGlass) 띠 색이 걷힌 뒤에는 바탕을 비우고 유리 면(TopGlass)을 앱 머리줄 뒤까지 늘여 깐다 —
-          앱 머리줄과 한 장으로 이어져 목록이 흐리게 비친다. 띠 색이 깔린 동안은 띠 색 바탕이 유리 면을 덮는다.
+          앱이 유리 면을 알면(useNativeTopGlass) 벨트 색이 걷힌 뒤에는 바탕을 비우고 유리 면(TopGlass)을 앱 머리줄 뒤까지 늘여 깐다 —
+          앱 머리줄과 한 장으로 이어져 목록이 흐리게 비친다. 벨트 색이 깔린 동안은 벨트 색 바탕이 유리 면을 덮는다.
           왼쪽 끝에 지금 달(#396), 앱이 머리 버튼을 모르면 오른쪽 끝에 관심 하트 · 목록 ↔ 달력(#339)을 고정해 둔다 —
           칩이 늘어 가로로 밀어도 늘 같은 자리에 있게. */}
       <div className="sticky top-[var(--top-glass-offset)] z-10 [overflow-anchor:none]">
@@ -1048,8 +1048,8 @@ const FILTER_BAR_FADE =
   "linear-gradient(to bottom, black calc(100% - 16px), rgb(0 0 0 / 0.92) calc(100% - 13px), rgb(0 0 0 / 0.75) calc(100% - 10px), rgb(0 0 0 / 0.5) calc(100% - 7px), rgb(0 0 0 / 0.27) calc(100% - 5px), rgb(0 0 0 / 0.1) calc(100% - 2px), transparent)";
 
 /**
- * 맨 위에 띠 색이 깔려 있는 동안(html[data-competition-tint]) 꺼진 필터 칩 — 파란 바탕 위 연회색 테두리 대신
- * 반투명 흰 면(55%)으로 띄워 뒤의 띠 색이 비치게 한다. 켜진 칩은 제 파랑을 지키고, 띠 색이 다 옅어지면
+ * 맨 위에 벨트 색이 깔려 있는 동안(html[data-competition-tint]) 꺼진 필터 칩 — 파란 바탕 위 연회색 테두리 대신
+ * 반투명 흰 면(55%)으로 띄워 뒤의 벨트 색이 비치게 한다. 켜진 칩은 제 파랑을 지키고, 벨트 색이 다 옅어지면
  * 원래 테두리 칩으로 돌아간다 — 흰 바탕 위에서는 반투명 흰 면이 보이지 않아 선이 있어야 칩 모양이 읽힌다.
  * 눌림 면은 위 바탕 규칙에 덮이지 않게 같은 조건 아래 다시 적는다.
  */

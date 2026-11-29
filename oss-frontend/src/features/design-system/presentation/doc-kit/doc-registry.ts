@@ -72,7 +72,7 @@ export const DOC_LIST: DocMeta[] = [
     id: "character",
     group: "foundation",
     title: "캐릭터",
-    summary: "띠 색 캐릭터 · 표정 · 자세 · 메달 — 오스만의 그림 재료.",
+    summary: "벨트 색 캐릭터 · 표정 · 자세 · 메달 — 오스만의 그림 재료.",
   },
 
   // 부품
@@ -159,8 +159,8 @@ export const DOC_LIST: DocMeta[] = [
   {
     id: "belt-avatar",
     group: "pattern",
-    title: "띠 아바타",
-    summary: "프로필 사진 둘레에 띠 색을 두른 얼굴.",
+    title: "벨트 아바타",
+    summary: "프로필 사진 둘레에 벨트 색을 두른 얼굴.",
   },
   {
     id: "competition-row",
@@ -172,7 +172,7 @@ export const DOC_LIST: DocMeta[] = [
     id: "feed-card",
     group: "pattern",
     title: "피드 카드",
-    summary: "커뮤니티 글 한 장 — 띠 아바타 · 본문 · 반응.",
+    summary: "커뮤니티 글 한 장 — 벨트 아바타 · 본문 · 반응.",
   },
 ];
 

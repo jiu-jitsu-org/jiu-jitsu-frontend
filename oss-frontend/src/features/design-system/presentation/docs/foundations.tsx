@@ -389,7 +389,7 @@ export function CharacterDoc() {
     <DocPage id={D}>
       <H doc={D} id="overview">개요</H>
       <P>
-        흩어져 있던 띠 캐릭터를 한곳에서 본다(#316). 그림은 <Code>public/images/characters</Code>의
+        흩어져 있던 벨트 캐릭터를 한곳에서 본다(#316). 그림은 <Code>public/images/characters</Code>의
         축소본이고, 원본은 design-assets와 iOS 레포에 있다.
       </P>
       <H doc={D} id="all">전체</H>
