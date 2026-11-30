@@ -94,7 +94,8 @@ export function PostCompetitionCard({
             {competition.name}
           </CompetitionDetailLink>
         </p>
-        <div className="mt-1 flex min-w-0 items-center gap-1.5">
+        {/* 칩 옆 장소 칸이 120보다 좁아지면(320 폭 등) 장소 줄만 아랫줄로 내려 넓게 보인다(QA R-5). */}
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {ended ? (
             <StatusChip
               size="s"
@@ -112,7 +113,7 @@ export function PostCompetitionCard({
               currentYear={currentYear}
             />
           ) : null}
-          <span className="min-w-0 truncate text-[13px] leading-[18px] text-text-secondary">
+          <span className="min-w-[min(100%,7.5rem)] flex-1 truncate text-[13px] leading-[18px] text-text-secondary">
             {metaLine(competition)}
           </span>
         </div>
