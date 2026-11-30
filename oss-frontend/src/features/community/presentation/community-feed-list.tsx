@@ -18,6 +18,7 @@ import { useOpenAuthorProfile } from "@/features/community/presentation/use-open
 import { useOpenPostDetail } from "@/features/community/presentation/use-open-post-detail";
 import {
   FEED_LIST_URL,
+  type FeedScrollPosition,
   takeFeedSnapshot,
   useBoardFeed,
 } from "@/features/community/presentation/use-board-feed";
@@ -405,7 +406,8 @@ export function CommunityFeedList({
 
   // 웹에서 글을 열었다 뒤로 오면 떠날 때 남긴 목록 · 위치로 되살린다(F1-3). 위 effect가 첫 페이지 id를 적은 뒤에
   // 되살린 id로 덮어, 되살린 카드가 새로 붙은 카드처럼 떠오르지 않게 한다.
-  const [restoreTop, setRestoreTop] = useState<number | null>(null);
+  const [restorePosition, setRestorePosition] =
+    useState<FeedScrollPosition | null>(null);
   useLayoutEffect(() => {
     const snapshot = takeFeedSnapshot(listUrl);
     if (!snapshot) return;
@@ -413,23 +415,40 @@ export function CommunityFeedList({
     restoreSnapshot(snapshot);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저 저장소는 그린 뒤에야 읽을 수 있다.
     setEnteringIds(new Map());
-    setRestoreTop(snapshot.scrollTop);
+    setRestorePosition(snapshot.position);
     // 처음 한 번만 — 같은 목록이 다시 그려질 때만 되살린다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useLayoutEffect(() => {
-    if (restoreTop === null) return;
-    const scroller = listRef.current ? scrollContainerOf(listRef.current) : null;
-    (scroller ?? window).scrollTo({ top: restoreTop });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 한 번 옮기고 비운다.
-    setRestoreTop(null);
-  }, [restoreTop]);
+    if (restorePosition === null) return;
+    const list = listRef.current;
+    if (!list) return;
+    const scroller = scrollContainerOf(list);
+    const align = () => alignToPosition(list, scroller, restorePosition);
+    align();
+    // 위쪽 카드가 늦게 커지면 보던 글이 밀린다 — Safari는 브라우저가 따라 밀어 주지 않아 잠깐 직접 다시 맞춘다.
+    // 사용자가 손대면(누름 · 굴림 · 키) 바로 그만둔다.
+    const observer = new ResizeObserver(align);
+    observer.observe(list);
+    const stop = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      for (const type of USER_SCROLL_EVENTS)
+        window.removeEventListener(type, stop, true);
+    };
+    const timer = window.setTimeout(stop, RESTORE_REALIGN_MS);
+    for (const type of USER_SCROLL_EVENTS)
+      window.addEventListener(type, stop, { capture: true, passive: true });
+    // 값을 비우지 않는다 — 비우면 다시 그려지며 정리 함수가 돌아 다시 맞추기가 바로 멈춘다. 되살리기는 한 번뿐이다.
+    return stop;
+  }, [restorePosition]);
 
   /** 웹에서 글을 열기 직전 — 불러온 목록 · 위치를 남긴다. 앱은 목록 웹뷰가 그대로 남아 필요 없다. */
   const saveBeforeLeave = useCallback(() => {
     if (isNativeBridgeAvailable()) return;
-    const scroller = listRef.current ? scrollContainerOf(listRef.current) : null;
-    saveSnapshot(scroller ? scroller.scrollTop : window.scrollY);
+    const list = listRef.current;
+    if (!list) return;
+    saveSnapshot(readPosition(list, scrollContainerOf(list)));
   }, [saveSnapshot]);
 
   // 에러 상태에선 자동 재요청을 멈추고, 사용자가 재시도 버튼으로만 다시 시도하게 한다.
@@ -692,4 +711,64 @@ export function FeedLoadMoreError({
       </IconButton>
     </div>
   );
+}
+
+/** 굴리는 상자(없으면 페이지) 맨 위에서 목록 시작점까지의 거리 — 지금 굴린 정도와 상관없는 값. */
+function listTopIn(list: HTMLElement, scroller: HTMLElement | null): number {
+  const top = list.getBoundingClientRect().top;
+  return scroller
+    ? top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    : top + window.scrollY;
+}
+
+/** 되살린 뒤 위쪽 카드 높이가 바뀌면 다시 맞추는 시간 — 사진 · 대회 카드가 그려질 만큼. */
+const RESTORE_REALIGN_MS = 2000;
+const USER_SCROLL_EVENTS = [
+  "touchstart",
+  "wheel",
+  "keydown",
+  "pointerdown",
+] as const;
+
+/** 지금 보는 자리 — 화면(또는 굴리는 상자) 맨 위에 걸친 글과 그 글의 위치. */
+function readPosition(
+  list: HTMLElement,
+  scroller: HTMLElement | null,
+): FeedScrollPosition {
+  const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+  const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+  const anchor = [
+    ...list.querySelectorAll<HTMLElement>("[data-feed-item]"),
+  ].find((el) => el.getBoundingClientRect().bottom > viewTop);
+  return {
+    anchorPostId: anchor ? Number(anchor.dataset.feedItem) : null,
+    anchorTop: anchor ? anchor.getBoundingClientRect().top - viewTop : 0,
+    offsetFromList: scrollTop - listTopIn(list, scroller),
+  };
+}
+
+/** 남긴 자리로 옮긴다 — 그 글이 있으면 같은 화면 높이에, 없으면 목록 시작점 기준 거리로. */
+function alignToPosition(
+  list: HTMLElement,
+  scroller: HTMLElement | null,
+  position: FeedScrollPosition,
+): void {
+  const target = scroller ?? window;
+  const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+  const anchor =
+    position.anchorPostId === null
+      ? null
+      : list.querySelector<HTMLElement>(
+          `[data-feed-item="${position.anchorPostId}"]`,
+        );
+  if (anchor) {
+    const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+    const drift =
+      anchor.getBoundingClientRect().top - viewTop - position.anchorTop;
+    if (Math.abs(drift) >= 1) target.scrollTo({ top: scrollTop + drift });
+    return;
+  }
+  target.scrollTo({
+    top: listTopIn(list, scroller) + position.offsetFromList,
+  });
 }

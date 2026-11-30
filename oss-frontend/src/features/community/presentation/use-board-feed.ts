@@ -7,6 +7,7 @@ import {
   type PostList,
   type PostSummary,
 } from "@/features/community/domain/post-summary";
+import { readBlockChangedAt } from "@/features/community/presentation/block-change-watcher";
 import { track } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 
@@ -294,17 +295,19 @@ export function useBoardFeed(
 
   /** 웹에서 글을 열어 목록을 떠나기 전에 불러온 목록 · 위치를 남긴다(F1-3). */
   const saveSnapshot = useCallback(
-    (scrollTop: number) => {
+    (position: FeedScrollPosition) => {
       saveFeedSnapshot({
         listUrl,
         items,
         page,
         isLast,
-        scrollTop,
+        baseTotal,
+        removedIds: [...removedIds],
+        position,
         savedAt: Date.now(),
       });
     },
-    [isLast, items, listUrl, page],
+    [baseTotal, isLast, items, listUrl, page, removedIds],
   );
 
   /** 남겨 둔 목록으로 되돌린다 — 뒤로 와 첫 페이지만 다시 그려졌을 때. */
@@ -313,6 +316,9 @@ export function useBoardFeed(
     pageRef.current = snapshot.page;
     setPage(snapshot.page);
     setIsLast(snapshot.isLast);
+    // 검색 결과 수도 떠날 때 값으로 — 첫 페이지 값으로 돌아가면 보이는 카드와 수가 어긋난다.
+    setBaseTotal(snapshot.baseTotal);
+    setRemovedIds(new Set(snapshot.removedIds));
     shiftedIdsRef.current.clear();
   }, []);
 
@@ -345,26 +351,45 @@ export type FeedSnapshot = {
   items: PostSummary[];
   page: number;
   isLast: boolean;
-  scrollTop: number;
+  baseTotal: number | null;
+  removedIds: number[];
+  position: FeedScrollPosition;
   savedAt: number;
+  /** 떠난 방문 기록 칸에 단 표식 — 그 칸으로 돌아왔을 때만 되살린다. */
+  entryId: string;
+};
+
+/**
+ * 떠날 때 보던 자리 — 화면 맨 위에 걸친 글과 그 글의 화면 속 높이. 픽셀(scrollTop)로 남기지 않는 이유: 뒤로 오면
+ * 위쪽 카드들(사진 · 대회 카드)이 처음엔 낮게 그려졌다 커져, 같은 픽셀이면 1000px 넘게 아래 글이 보였다.
+ * 글이 없으면(빈 목록) 목록 시작점에서 내려온 거리로 맞춘다.
+ */
+export type FeedScrollPosition = {
+  anchorPostId: number | null;
+  anchorTop: number;
+  offsetFromList: number;
 };
 
 const FEED_SNAPSHOT_KEY = "community-feed-snapshot";
 /** 이보다 오래 지나 돌아오면 새 목록이 낫다. */
 const FEED_SNAPSHOT_TTL_MS = 30 * 60 * 1000;
 
-// 마지막 뒤로 · 앞으로 이동 시각. 같은 문서 안 이동(Next 라우터)은 popstate로만 알 수 있는데, 그 순간 목록은
-// 아직 다시 그려지기 전이라 모듈에서 듣는다. 링크로 다시 온 경우(앞으로 새로 이동)는 되살리지 않는다.
-let lastTraversalAt = 0;
-if (typeof window !== "undefined") {
-  window.addEventListener("popstate", () => {
-    lastTraversalAt = Date.now();
-  });
-}
+/** 목록을 떠날 때 그 방문 기록 칸(history.state)에 다는 표식 이름. */
+const FEED_ENTRY_MARK = "ossFeedSnapshot";
 
-function saveFeedSnapshot(snapshot: FeedSnapshot): void {
+function saveFeedSnapshot(snapshot: Omit<FeedSnapshot, "entryId">): void {
   try {
-    sessionStorage.setItem(FEED_SNAPSHOT_KEY, JSON.stringify(snapshot));
+    const entryId = `${snapshot.savedAt}-${Math.random().toString(36).slice(2, 8)}`;
+    // 떠나는 목록의 방문 기록 칸에 표식을 단다 — 뒤로 오면 브라우저가 이 칸(과 표식)을 되돌려 준다.
+    // Next가 쓰는 값은 그대로 두고 표식만 더한다.
+    window.history.replaceState(
+      { ...(window.history.state ?? {}), [FEED_ENTRY_MARK]: entryId },
+      "",
+    );
+    sessionStorage.setItem(
+      FEED_SNAPSHOT_KEY,
+      JSON.stringify({ ...snapshot, entryId } satisfies FeedSnapshot),
+    );
   } catch {
     // 저장소를 못 쓰면(사생활 모드 · 용량) 되살리지 않을 뿐이다.
   }
@@ -378,21 +403,30 @@ export function takeFeedSnapshot(listUrl: string): FeedSnapshot | null {
     const snapshot = JSON.parse(raw) as FeedSnapshot;
     // 다른 목록(홈이 바꾸기 전 탭을 먼저 그린 경우)이면 남겨 둔다 — 주소의 탭 목록이 곧 다시 그려진다.
     if (snapshot.listUrl !== listUrl) return null;
+    // 떠난 그 방문 기록 칸으로 돌아온 게 아니면(탭 바 '홈'처럼 새로 온 목록) 꺼내지 않는다 — 뒤로 올 때를 위해 남겨 둔다.
+    if (!cameBackTo(snapshot)) return null;
     sessionStorage.removeItem(FEED_SNAPSHOT_KEY);
     if (Date.now() - snapshot.savedAt > FEED_SNAPSHOT_TTL_MS) return null;
-    return cameBackSince(snapshot.savedAt) ? snapshot : null;
+    // 떠난 사이 차단을 바꿨으면(상세에서 글쓴이 · 댓글 작성자 차단) 남긴 목록에 그 회원 글이 있을 수 있다 — 새 목록으로.
+    if (readBlockChangedAt() > snapshot.savedAt) return null;
+    return snapshot;
   } catch {
     return null;
   }
 }
 
-/** 기록한 뒤 뒤로 · 앞으로 이동으로 돌아왔는지 — 같은 문서 안(popstate) 또는 문서째 다시 열린 경우. */
-function cameBackSince(savedAt: number): boolean {
-  if (lastTraversalAt > savedAt) return true;
+/**
+ * 떠난 그 방문 기록 칸으로 뒤로 · 앞으로 돌아왔는지 — 같은 문서 안(Next 라우터)이든 문서째 다시 열렸든 브라우저가
+ * 그 칸의 history.state를 되돌려 준다. popstate로 알아채려 하면 Next가 먼저 화면을 그려 늦는다.
+ * 같은 칸을 새로고침한 경우는 새 목록이 낫다.
+ */
+function cameBackTo(snapshot: FeedSnapshot): boolean {
+  const state = window.history.state as Record<string, unknown> | null;
+  if (state?.[FEED_ENTRY_MARK] !== snapshot.entryId) return false;
   const navigation = performance.getEntriesByType("navigation")[0] as
     | PerformanceNavigationTiming
     | undefined;
-  return navigation?.type === "back_forward" && performance.timeOrigin > savedAt;
+  return !(navigation?.type === "reload" && performance.timeOrigin > snapshot.savedAt);
 }
 
 /** 목록 BFF 경로에 페이지 조건을 붙인다(page는 0부터). listUrl에 쿼리스트링이 없어도 동작한다. */
