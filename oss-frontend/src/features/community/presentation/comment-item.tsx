@@ -152,9 +152,10 @@ export function CommentItem({
           <AuthorProfileLink
             userId={comment.author.userId}
             isOwner={comment.isOwner}
-            className="flex items-center gap-0.5"
+            className="flex min-w-0 items-center gap-0.5"
           >
-            <span className="text-body-s text-text-primary">
+            {/* 좁은 폭에서 닉네임이 길면 두 줄로 꺾여 본문과 겹치지 않게 말줄임한다 — 배지·날짜는 줄이지 않는다. */}
+            <span className="truncate text-body-s text-text-primary">
               {comment.author.nickname}
             </span>
             {comment.author.isCoach ? <CoachBadge /> : null}
@@ -167,14 +168,14 @@ export function CommentItem({
           </AuthorProfileLink>
           {comment.isPostAuthor ? (
             // 작성자 배지: comment-author-badge 토큰, radius 4, 패딩 좌우4·상하2, Label M
-            <span className="rounded bg-comment-author-badge-bg px-1 py-0.5 text-label-m text-comment-author-badge-text">
+            <span className="shrink-0 rounded bg-comment-author-badge-bg px-1 py-0.5 text-label-m text-comment-author-badge-text">
               작성자
             </span>
           ) : null}
           {/* 날짜: Label M, feed-card/header/date-text. 댓글·대댓글은 상대 시간 고정(정책 2). */}
           <RelativeTime
             iso={comment.createdAt}
-            className="text-label-m text-feed-card-header-date-text"
+            className="shrink-0 text-label-m text-feed-card-header-date-text"
           />
         </div>
         {/* 본문: 프로필 행과 간격 2, 닉네임 좌측 정렬(컬럼 기준), n줄 전부 노출(클램프 없음).

@@ -160,7 +160,7 @@ function OpenInAppDialog({
         <h2 className="text-left text-title-2 text-dialog-title-text">
           앱에서 계속할 수 있어요
         </h2>
-        <p className="mt-2 text-left text-body-m text-dialog-description-text">
+        <p className="mt-2 break-keep text-left text-body-m text-dialog-description-text">
           {message}
         </p>
 
