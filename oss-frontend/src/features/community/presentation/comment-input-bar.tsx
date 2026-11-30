@@ -13,11 +13,13 @@ import { useRequestBeltPrompt } from "@/features/community/presentation/belt-pro
 import {
   clearCommentDrafts,
   readCommentDraft,
+  readCommentDraftReply,
   saveCommentDraft,
 } from "@/features/community/presentation/comment-draft-store";
 import {
   isMentionOnly,
   mentionCommentIdOf,
+  mentionPrefix,
   swapMention,
 } from "@/features/community/presentation/comment-mention";
 import { useCommentReply } from "@/features/community/presentation/comment-reply-context";
@@ -78,7 +80,14 @@ export function CommentInputBar({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [value, setValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { target, cancelReply, markPosted, addPosted } = useCommentReply();
+  const {
+    target,
+    startReply,
+    cancelReply,
+    markPosted,
+    addPosted,
+    isLiveComment,
+  } = useCommentReply();
   // 답장 행이 접히는 동안에도 글자가 비지 않게 마지막 대상을 들고 있는다 — 컨텍스트 대상은
   // 취소 즉시 null이 되지만, 행은 300ms에 걸쳐 닫히므로 그동안 직전 닉네임을 그대로 보여준다.
   const [lastTarget, setLastTarget] = useState(target);
@@ -100,13 +109,16 @@ export function CommentInputBar({
   // 쓰던 댓글은 회원 · 글별로 기기에 남겨(#528), 뒤로 갔다가(스와이프 포함) 같은 글을 다시 열면 되살린다.
   // 새 웹뷰에서 되살리면 토스트로 한 번 알린다. 앱의 당겨서 새로고침(#432)처럼 같은 웹뷰가 페이지를 다시
   // 불러온 경우는 지금처럼 말없이 되살린다 — 이 웹뷰가 쓰던 글은 sessionStorage에도 같이 남겨 둘을 가른다.
-  // 본문만 되살린다. 답글 대상(칩)은 새로고침 때처럼 돌아오지 않는다 — `@닉네임`만 남은 글은 등록하지 않는다.
+  // 답글이었으면 대상("○○님에게 답장" · 부모 댓글 · 태그)도 함께 되살린다 — 안 그러면 그대로 보낸 답장이 새 댓글로
+  // 올라가고 태그한 사람에게 알림도 가지 않는다. 부모 댓글이 지워졌거나 첫 페이지에 없으면 일반 댓글로 되살린다.
   const { userId } = useAuth();
   const sessionDraftKey = `oss:comment-draft:${contentId}`;
   // 회원 · 글마다 한 번만 되살린다(개발 모드에서 effect가 두 번 돌아도 토스트는 한 번).
   const restoredForRef = useRef<string | null>(null);
   // 되살린 그 커밋의 저장은 건너뛴다 — 아직 되살린 값이 반영되기 전이라 빈 값으로 초안을 지운다.
   const skipDraftSaveRef = useRef(false);
+  // 되살린 답장 대상으로는 입력칸에 포커스를 옮기지 않는다 — 글을 열자마자 키보드가 뜨지 않게.
+  const restoringReplyRef = useRef(false);
   const lastUserIdRef = useRef<string | null>(null);
   useEffect(() => {
     // 다른 계정으로 바뀌면 입력칸에 남은 이전 계정의 글을 비운다(로그아웃 없이 계정이 바뀐 경우, #511).
@@ -119,10 +131,31 @@ export function CommentInputBar({
     restoredForRef.current = restoreKey;
     skipDraftSaveRef.current = true;
 
-    const saved = readCommentDraft(userId, contentId);
+    const savedDraft = readCommentDraft(userId, contentId);
+    const reply = savedDraft ? readCommentDraftReply(userId, contentId) : null;
+    const replyAlive = reply !== null && isLiveComment(reply.parentId);
+    // 답장 대상을 못 살리면(부모가 지워졌거나 첫 페이지 밖) 글 맨 앞 태그(`@닉네임 `)를 떼고 되살린다 —
+    // 대상 없는 `@닉네임`만 남으면 태그 알림도 없는 일반 댓글로 올라가기 때문이다.
+    const saved =
+      savedDraft && reply && !replyAlive && savedDraft.startsWith(mentionPrefix(reply.nickname))
+        ? savedDraft.slice(mentionPrefix(reply.nickname).length)
+        : savedDraft;
     // 세션 판정 뒤 기기에 남긴 초안을 되살린다.
     setValue((current) => (switched ? (saved ?? "") : current || saved || ""));
     if (!saved) return;
+    if (reply && replyAlive) {
+      // 미리 넣은 태그(`@닉네임 `)가 글 맨 앞에 그대로 있을 때만 태그 대상도 되살린다 — 지웠거나 고쳤으면
+      // 태그 없는 답글로 둔다(되살리며 태그를 다시 끼워 넣지 않게).
+      const keepMention =
+        reply.mentionCommentId !== undefined &&
+        saved.startsWith(mentionPrefix(reply.nickname));
+      restoringReplyRef.current = true;
+      startReply({
+        parentId: reply.parentId,
+        nickname: reply.nickname,
+        ...(keepMention ? { mentionCommentId: reply.mentionCommentId } : {}),
+      });
+    }
     let sameWebview = false;
     try {
       sameWebview = sessionStorage.getItem(sessionDraftKey) === saved;
@@ -130,7 +163,7 @@ export function CommentInputBar({
       // 저장소를 못 쓰면 새 웹뷰로 본다.
     }
     if (!sameWebview) toast.show("쓰던 댓글을 불러왔어요", { tone: "info" });
-  }, [contentId, sessionDraftKey, toast, userId]);
+  }, [contentId, isLiveComment, sessionDraftKey, startReply, toast, userId]);
   useEffect(() => {
     if (skipDraftSaveRef.current) {
       skipDraftSaveRef.current = false;
@@ -138,14 +171,14 @@ export function CommentInputBar({
     }
     if (!userId) return;
     // 등록 성공 · 입력칸을 모두 지움이면 빈 값이라 초안이 지워진다.
-    saveCommentDraft(userId, contentId, value);
+    saveCommentDraft(userId, contentId, value, target);
     try {
       if (value) sessionStorage.setItem(sessionDraftKey, value);
       else sessionStorage.removeItem(sessionDraftKey);
     } catch {
       // 저장소를 못 쓰는 환경이면 남기지 않는다.
     }
-  }, [contentId, sessionDraftKey, userId, value]);
+  }, [contentId, sessionDraftKey, target, userId, value]);
   // 로그아웃하면 이 기기의 초안을 모두 지운다 — 다음에 다른 계정이 열어도 보이지 않게.
   useOnLogout(() => {
     clearCommentDrafts();
@@ -172,13 +205,17 @@ export function CommentInputBar({
   useEffect(() => {
     const el = textareaRef.current;
     if (!target || !el) return;
+    if (restoringReplyRef.current) {
+      restoringReplyRef.current = false;
+      return;
+    }
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [target]);
 
   // 미리 넣은 태그만 있고 할 말이 없으면 등록하지 않는다.
   const canSubmit =
-    value.trim().length > 0 && !isMentionOnly(value) && !submitting;
+    value.trim().length > 0 && !isMentionOnly(value, target) && !submitting;
   // 등록에 성공할 때마다 1씩 — 아이콘 key로 써서 종이비행기 모션을 처음부터 다시 재생한다.
   const [sentCount, setSentCount] = useState(0);
 

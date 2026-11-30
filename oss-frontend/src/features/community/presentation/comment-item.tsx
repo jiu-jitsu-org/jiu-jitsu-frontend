@@ -75,9 +75,13 @@ export function CommentItem({
   // 삭제된 댓글은 목록에서 빼지 않고 자리 표시만 남긴다 — 대댓글(children)은 그대로 노출된다.
   // 신고보다 먼저 본다: 신고해 둔 댓글이 뒤이어 삭제됐다면 최종 상태는 삭제다.
   // 되돌리기(복구)는 삭제를 띄운 ⋮ 메뉴 토스트가 쥔다(#370) — 자리 표시 자체에는 버튼을 두지 않는다.
+  // 삭제는 모두에게 같이 보이므로 남이 지운 댓글은 "삭제된"으로 쓴다(내가 지운 것처럼 읽히지 않게).
   if (comment.isDeleted) {
     return (
-      <CommentPlaceholder message="삭제한 댓글입니다." isReply={isReply}>
+      <CommentPlaceholder
+        message={comment.isOwner ? "삭제한 댓글입니다." : "삭제된 댓글입니다."}
+        isReply={isReply}
+      >
         {replies}
       </CommentPlaceholder>
     );

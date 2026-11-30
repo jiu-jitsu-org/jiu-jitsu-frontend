@@ -11,7 +11,10 @@ import {
   type ReactNode,
 } from "react";
 
-import type { Comment } from "@/features/community/domain/comment";
+import type {
+  Comment,
+  CommentList,
+} from "@/features/community/domain/comment";
 import type { CommentSort } from "@/features/community/domain/post";
 
 /** 답글 대상. parentId는 서버로 보낼 부모 댓글 id, nickname은 "○○님에게 답글" 표시용. */
@@ -64,6 +67,11 @@ type CommentReplyContextValue = {
   registerPlacement: (key: PlacementKey, placement: () => PostedSync | null) => () => void;
   /** 서버 목록에 들어온 사본을 지운다 — 가려 두기만 하면 정렬·다시 받기로 범위 밖에 나갈 때 옛 사본이 되살아난다. */
   settlePosted: (ids: number[]) => void;
+  /**
+   * 서버가 그려 준 첫 페이지에 이 댓글이 살아 있는지(지워지거나 차단되지 않음) — 초안의 답장 대상을 되살릴지 가른다.
+   * 첫 페이지에 없으면 모른다는 뜻이라 false(일반 댓글로 되살린다).
+   */
+  isLiveComment: (id: number) => boolean;
 };
 
 /**
@@ -100,7 +108,7 @@ export function CommentReplyProvider({
    * 서버 렌더가 내려준 댓글 첫 페이지. 값보다 "새로 왔는지"만 본다 — 서버 렌더가 다시 돌 때마다
    * (댓글 등록 뒤 refresh, 정렬 변경, 삭제·신고 등) 새 객체로 온다.
    */
-  serverComments: unknown;
+  serverComments: CommentList;
   /** 댓글 정렬 — 바뀌면 방금 쓴 댓글을 모두 비운다. */
   sort: CommentSort;
   children: ReactNode;
@@ -166,6 +174,15 @@ export function CommentReplyProvider({
     setPosted((prev) => prev.filter((entry) => !ids.includes(entry.comment.id)));
   }, []);
 
+  const isLiveComment = useCallback(
+    (id: number) =>
+      serverComments.items.some(
+        (comment) =>
+          comment.id === id && !comment.isDeleted && !comment.isBlocked,
+      ),
+    [serverComments],
+  );
+
   const value = useMemo(
     () => ({
       target,
@@ -177,6 +194,7 @@ export function CommentReplyProvider({
       addPosted,
       registerPlacement,
       settlePosted,
+      isLiveComment,
     }),
     [
       target,
@@ -187,6 +205,7 @@ export function CommentReplyProvider({
       addPosted,
       registerPlacement,
       settlePosted,
+      isLiveComment,
     ],
   );
 
@@ -215,6 +234,7 @@ export function useCommentReply(): CommentReplyContextValue {
       addPosted: () => false,
       registerPlacement: () => () => {},
       settlePosted: () => {},
+      isLiveComment: () => false,
     }
   );
 }
