@@ -17,9 +17,11 @@ import { useOpenAuthorProfile } from "@/features/community/presentation/use-open
 import { useOpenPostDetail } from "@/features/community/presentation/use-open-post-detail";
 import {
   FEED_LIST_URL,
+  takeFeedSnapshot,
   useBoardFeed,
 } from "@/features/community/presentation/use-board-feed";
 import { useInfiniteScroll } from "@/features/community/presentation/use-infinite-scroll";
+import { scrollContainerOf } from "@/features/community/presentation/scroll-container";
 import {
   CONNECTION_LOST_MESSAGE,
   useOnline,
@@ -46,6 +48,7 @@ import {
 } from "@/features/community/presentation/hide-post";
 import { trackContentHide } from "@/features/community/presentation/reaction-analytics";
 import { trackErrorShown } from "@/shared/lib/analytics";
+import { isNativeBridgeAvailable } from "@/shared/lib/native-bridge";
 import { cn } from "@/shared/lib/cn";
 import { IconButton } from "@/shared/ui/icon-button";
 import { RetryIcon } from "@/shared/ui/icons";
@@ -155,6 +158,8 @@ export function CommunityFeedList({
     prependNew,
     refreshLoaded,
     reloadLoaded,
+    saveSnapshot,
+    restoreSnapshot,
   } = useBoardFeed(
     {
       items: posts,
@@ -384,6 +389,35 @@ export function CommunityFeedList({
     });
   }, [items]);
 
+  // 웹에서 글을 열었다 뒤로 오면 떠날 때 남긴 목록 · 위치로 되살린다(F1-3). 위 effect가 첫 페이지 id를 적은 뒤에
+  // 되살린 id로 덮어, 되살린 카드가 새로 붙은 카드처럼 떠오르지 않게 한다.
+  const [restoreTop, setRestoreTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const snapshot = takeFeedSnapshot(listUrl);
+    if (!snapshot) return;
+    renderedIdsRef.current = new Set(snapshot.items.map((post) => post.id));
+    restoreSnapshot(snapshot);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저 저장소는 그린 뒤에야 읽을 수 있다.
+    setEnteringIds(new Map());
+    setRestoreTop(snapshot.scrollTop);
+    // 처음 한 번만 — 같은 목록이 다시 그려질 때만 되살린다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useLayoutEffect(() => {
+    if (restoreTop === null) return;
+    const scroller = listRef.current ? scrollContainerOf(listRef.current) : null;
+    (scroller ?? window).scrollTo({ top: restoreTop });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 한 번 옮기고 비운다.
+    setRestoreTop(null);
+  }, [restoreTop]);
+
+  /** 웹에서 글을 열기 직전 — 불러온 목록 · 위치를 남긴다. 앱은 목록 웹뷰가 그대로 남아 필요 없다. */
+  const saveBeforeLeave = useCallback(() => {
+    if (isNativeBridgeAvailable()) return;
+    const scroller = listRef.current ? scrollContainerOf(listRef.current) : null;
+    saveSnapshot(scroller ? scroller.scrollTop : window.scrollY);
+  }, [saveSnapshot]);
+
   // 에러 상태에선 자동 재요청을 멈추고, 사용자가 재시도 버튼으로만 다시 시도하게 한다.
   // 다음 페이지는 끝에서 화면 1.5개쯤 앞에서 미리 받는다 — 튕겨 내리면 200px 앞으로는 응답(0.4~0.6초)이
   // 오기 전에 끝에 닿아 스피너를 본다(#535).
@@ -447,6 +481,7 @@ export function CommunityFeedList({
                 }}
                 // 신고 완료 토스트의 [차단]으로 작성자를 막으면 그 회원 글을 모두 걷어 낸다(#550).
                 onAuthorBlocked={() => removeAuthorPosts(post.author.userId)}
+                onBeforeOpen={saveBeforeLeave}
               />
             </div>
           </div>
@@ -490,6 +525,7 @@ function FeedCardItem({
   onDeleted,
   onRestored,
   onAuthorBlocked,
+  onBeforeOpen,
 }: {
   post: PostSummary;
   /** 목록에서 몇 번째인가(1부터) — 열람 기록(GA, #619)에 싣는다. */
@@ -500,8 +536,14 @@ function FeedCardItem({
   onDeleted: () => void;
   onRestored: () => void;
   onAuthorBlocked: () => void;
+  /** 상세를 열기 직전(웹에서 목록을 떠나기 전 상태 남기기). */
+  onBeforeOpen: () => void;
 }) {
   const openPostDetail = useOpenPostDetail();
+  const openDetail = () => {
+    onBeforeOpen();
+    openPostDetail(post.id, null, { position });
+  };
   const openAuthorProfile = useOpenAuthorProfile();
   const { liked, bookmarked, likes, saves, toggleLike, toggleBookmark } =
     usePostActions(post.id, {
@@ -549,8 +591,8 @@ function FeedCardItem({
           ? openAuthorProfile(post.author.userId, post.viewer.isOwner)
           : undefined
       }
-      onPress={() => openPostDetail(post.id, null, { position })}
-      onPressComment={() => openPostDetail(post.id, null, { position })}
+      onPress={openDetail}
+      onPressComment={openDetail}
       onToggleLike={guard(
         toggleLike,
         "like",
