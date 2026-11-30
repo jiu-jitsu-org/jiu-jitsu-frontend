@@ -236,6 +236,7 @@ export function CommentItem({
             isOwner={comment.isOwner}
             authorNickname={comment.author.nickname}
             isReply={isReply}
+            isPostAuthor={comment.isPostAuthor}
           />
         </div>
 
