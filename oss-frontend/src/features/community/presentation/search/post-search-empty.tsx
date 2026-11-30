@@ -15,9 +15,11 @@ const KEYWORD_PREVIEW_LENGTH = 20;
  */
 export function PostSearchEmpty({ keyword }: { keyword: string }) {
   const openWrite = useOpenPostWrite({ title: keyword, from: "search_empty" });
+  // 글자 단위로 센다 — 이모지(두 칸짜리 글자)가 반으로 잘려 '�'로 보이지 않게.
+  const chars = Array.from(keyword);
   const preview =
-    keyword.length > KEYWORD_PREVIEW_LENGTH
-      ? `${keyword.slice(0, KEYWORD_PREVIEW_LENGTH)}…`
+    chars.length > KEYWORD_PREVIEW_LENGTH
+      ? `${chars.slice(0, KEYWORD_PREVIEW_LENGTH).join("")}…`
       : keyword;
 
   return (

@@ -37,12 +37,19 @@ export function useBoardFeed(
     items: PostSummary[];
     page: number;
     isLast: boolean;
+    /** 목록 전체 개수(검색 결과 수). 주면 걷어 낸 만큼 뺀 개수를 `total`로 돌려준다. */
+    totalElements?: number;
   },
   listUrl: string = FEED_LIST_URL,
 ) {
   const [items, setItems] = useState<PostSummary[]>(initial.items);
   const [page, setPage] = useState(initial.page);
   const [isLast, setIsLast] = useState(initial.isLast);
+  // 전체 개수 — 서버가 준 값에서 지금 걷어 낸 글 수를 뺀다. 통째로 다시 읽으면(reloadLoaded) 서버 값으로 맞춘다.
+  const [baseTotal, setBaseTotal] = useState(initial.totalElements ?? null);
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
   const [status, setStatus] = useState<FeedStatus>("idle");
   // setState는 비동기라 연속 호출 사이 가드가 새므로, 진행 여부는 ref로 즉시 판정한다.
   const loadingRef = useRef(false);
@@ -126,6 +133,7 @@ export function useBoardFeed(
       shiftedIdsRef.current.add(postId);
       return prev.filter((post) => post.id !== postId);
     });
+    setRemovedIds((prev) => (prev.has(postId) ? prev : new Set(prev).add(postId)));
   }, []);
 
   /**
@@ -142,6 +150,12 @@ export function useBoardFeed(
       shiftedIdsRef.current.delete(post.id);
       const at = Math.min(Math.max(index, 0), prev.length);
       return [...prev.slice(0, at), post, ...prev.slice(at)];
+    });
+    setRemovedIds((prev) => {
+      if (!prev.has(post.id)) return prev;
+      const next = new Set(prev);
+      next.delete(post.id);
+      return next;
     });
   }, []);
 
@@ -250,8 +264,12 @@ export function useBoardFeed(
         ),
       );
       setIsLast(loaded[loaded.length - 1].isLast);
-      // 서버 기준으로 통째로 바꿨으니 페이지 경계도 맞춰졌다.
+      // 서버 기준으로 통째로 바꿨으니 페이지 경계 · 전체 개수도 맞춰졌다.
       shiftedIdsRef.current.clear();
+      setBaseTotal((prev) =>
+        prev === null ? prev : loaded[loaded.length - 1].totalElements,
+      );
+      setRemovedIds(new Set());
       reloadPendingRef.current = false;
       return;
     }
@@ -303,6 +321,7 @@ export function useBoardFeed(
     page,
     isLast,
     status,
+    total: baseTotal === null ? null : Math.max(0, baseTotal - removedIds.size),
     loadMore,
     removePost,
     restorePost,

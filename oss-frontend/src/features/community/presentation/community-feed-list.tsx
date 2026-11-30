@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -118,11 +119,16 @@ export function CommunityFeedList({
   authorLink = true,
   highlightWords,
   showListEnd = true,
+  totalElements,
+  onTotalChange,
   className,
 }: {
   posts: PostSummary[];
   page: number;
   isLast: boolean;
+  /** 목록 전체 개수(검색 결과 수). 주면 카드를 걷어 내거나 다시 읽을 때 바뀐 개수를 onTotalChange로 알린다. */
+  totalElements?: number;
+  onTotalChange?: (total: number) => void;
   /** 다음 페이지 · 복귀 재조회에 쓸 목록 BFF 경로. 기본은 메인 피드. */
   listUrl?: string;
   /** 카드 작성자 행을 감춘다(모든 카드가 내 글인 목록). */
@@ -150,6 +156,7 @@ export function CommunityFeedList({
     page: loadedPage,
     isLast,
     status,
+    total,
     loadMore,
     removePost,
     restorePost,
@@ -165,9 +172,16 @@ export function CommunityFeedList({
       items: posts,
       page,
       isLast: initialIsLast,
+      totalElements,
     },
     listUrl,
   );
+
+  // 걷어 내거나(숨김 · 신고 · 삭제 · 차단) 다시 읽어 바뀐 전체 개수를 위(검색 결과 수)에 알린다.
+  const reportTotal = useEffectEvent((next: number) => onTotalChange?.(next));
+  useEffect(() => {
+    if (total !== null) reportTotal(total);
+  }, [total]);
 
   // 접힌 상태로 그릴 카드들. 걷어내는 중(제거 직전)과 되돌린 직후(펼치기 전)가 모두 여기 들어간다.
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<number>>(
