@@ -14,12 +14,13 @@ export function FeedEmptyState() {
   const openWrite = useOpenPostWrite({ from: "feed_button" });
 
   return (
-    // 세로 위치: 디자인 프레임(643) 기준 상단 225 → 약 35%. 가운데 정렬 대신 pt로 내려 배치.
+    // 위 밸런스 판 · 탭 줄 아래에 이어 붙는다 — 화면 높이 35%를 더 띄우면 안내 · 버튼이 화면 밖으로 밀려
+    // 카테고리 빈 화면과 같은 여백으로 둔다.
     <EmptyState
       title="아직 등록된 글이 없어요"
       description="가장 먼저 글을 작성해보세요!"
       action={{ label: "글쓰기", onClick: openWrite }}
-      className="min-h-screen pt-[35vh]"
+      className="pt-20 pb-[91px]"
     />
   );
 }

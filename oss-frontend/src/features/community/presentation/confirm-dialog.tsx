@@ -103,7 +103,7 @@ export function ConfirmDialog({
         )}
         {message ? (
           // 설명: Body M(16/24), 색 dialog/description-text, 좌측 정렬
-          <p className="mt-2 text-left text-body-m text-dialog-description-text">
+          <p className="mt-2 break-keep text-left text-body-m text-dialog-description-text">
             {message}
           </p>
         ) : null}

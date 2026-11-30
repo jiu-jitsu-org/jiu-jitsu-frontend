@@ -66,6 +66,28 @@ export function PostSearchScreen({
   const words = useMemo(() => splitSearchWords(keyword), [keyword]);
   const showRecent = state.status === "idle" || input.trim() === "";
 
+  // 결과에서 카드를 걷어 내면(숨김 · 신고 · 삭제 · 차단) 목록이 줄어든 개수를 알려 온다 — 같은 검색어일 때만 쓴다.
+  const [shownTotal, setShownTotal] = useState<{
+    keyword: string;
+    total: number;
+  } | null>(null);
+  const total =
+    state.status !== "done"
+      ? null
+      : shownTotal?.keyword === state.keyword
+        ? shownTotal.total
+        : state.list.totalElements;
+  // 화면 읽기 프로그램에 결과를 알린다 — 검색을 누르면 키보드가 내려가며 초점이 사라져 무엇이 나왔는지 모른다.
+  const announcement = showRecent
+    ? ""
+    : state.status === "error"
+      ? "잠시 문제가 생겼어요"
+      : state.status === "done" && state.list.items.length === 0
+        ? `'${state.keyword}' 글이 아직 없어요`
+        : total !== null
+          ? `검색 결과 ${total.toLocaleString("ko-KR")}개`
+          : "";
+
   return (
     // 목록 카드(surface-container)가 메인 피드와 같아 보이도록 바탕도 피드와 같은 색을 쓴다.
     <SubviewScrollShell className="bg-surface-container">
@@ -75,6 +97,9 @@ export function PostSearchScreen({
         onSubmit={(raw) => submit(raw, "community_search")}
         autoFocus={state.status === "idle"}
       />
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       <div ref={bodyRef}>
         {showRecent ? (
           <PostSearchRecent
@@ -94,7 +119,7 @@ export function PostSearchScreen({
           <>
             {/* 결과 수: Body S 회색, 위 12 · 좌우 16. 카드 묶음 위에 한 줄로만 둔다. */}
             <p className="px-4 pt-3 text-body-s text-text-secondary">
-              검색 결과 {state.list.totalElements.toLocaleString("ko-KR")}개
+              검색 결과 {(total ?? 0).toLocaleString("ko-KR")}개
             </p>
             {/* key=검색어: 새로 찾으면 목록을 새로 마운트한다 — 앞 검색의 누적 페이지를 들고 가지 않게. */}
             <CommunityFeedList
@@ -103,6 +128,10 @@ export function PostSearchScreen({
               page={state.list.page}
               isLast={state.list.isLast}
               listUrl={searchListUrl(state.keyword)}
+              totalElements={state.list.totalElements}
+              onTotalChange={(next) =>
+                setShownTotal({ keyword: state.keyword, total: next })
+              }
               highlightWords={words}
               showListEnd={false}
               className="pt-1 pb-[var(--safe-area-bottom)]"

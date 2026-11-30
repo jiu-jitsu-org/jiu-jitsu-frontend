@@ -56,7 +56,8 @@ export function OpenInAppBanner() {
             )
           }
           className={cn(
-            "text-button-s inline-flex h-8 shrink-0 items-center justify-center rounded-10 bg-button-filled-default-bg px-3 text-button-filled-default-text",
+            // 보이는 버튼은 32 높이 그대로, 누르는 자리만 위아래 6씩 넓혀 44로(배너 안 여백에 든다).
+            "text-button-s relative inline-flex h-8 shrink-0 items-center justify-center rounded-10 bg-button-filled-default-bg px-3 text-button-filled-default-text before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']",
             FILLED_BUTTON_PRESS,
           )}
         >

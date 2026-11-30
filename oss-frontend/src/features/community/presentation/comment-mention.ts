@@ -64,13 +64,16 @@ export function swapMention(
 }
 
 /**
- * 태그 하나만 있고 할 말이 없는 글인지 — 이런 글은 등록하지 않는다.
- * 미리 넣은 태그와 비교하지 않고 모양으로 본다: 태그 뒤 공백을 지웠거나, 새로고침으로 답글 대상은
- * 사라지고 초안(`@B `)만 되살아난 경우도 같이 막기 위해서다.
+ * 고른 답장 대상의 태그(`@닉네임`)만 있고 할 말이 없는 글인지 — 이런 글은 등록하지 않는다.
+ * 대상이 없거나 대상의 태그가 아니면 태그로 보지 않는다 — "@감사합니다"처럼 `@`로 시작하는 낱말 하나도 보낼 수 있다.
+ * 초안을 되살릴 때 답장 대상도 함께 돌아오므로(F3-5) 되살린 `@B `만 남은 글도 여기서 막힌다.
  */
-export function isMentionOnly(value: string): boolean {
-  // 태그가 여럿이어도("@C @B") 할 말이 없으면 빈 글로 본다.
-  return new RegExp(`^(@${NICKNAME_CHARS}\\s*)+$`).test(value.trim());
+export function isMentionOnly(
+  value: string,
+  target: ReplyTarget | null,
+): boolean {
+  if (!target?.mentionCommentId) return false;
+  return value.trim() === `@${target.nickname}`;
 }
 
 /**

@@ -172,7 +172,7 @@ export function FeedCardMenu({
 
   return (
     <>
-      {/* 트리거: 헤더 스펙 그대로(28x32, eclipsis-vertical 16).
+      {/* 트리거: 헤더 스펙 그대로(28x32, eclipsis-vertical 16). 누르는 자리만 보이지 않게 44x44로 넓힌다.
           눌림은 댓글 ⋮(CommentMenu)와 같다 — radius 10 면 + reaction-bar 눌림 색. */}
       <button
         type="button"
@@ -181,7 +181,7 @@ export function FeedCardMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="게시물 메뉴 열기"
-        className="inline-flex h-7 w-8 items-center justify-center rounded-10 text-feed-card-header-more-icon active:bg-reaction-bar-pressed-bg active:text-reaction-bar-pressed-icon"
+        className="relative inline-flex h-7 w-8 items-center justify-center rounded-10 text-feed-card-header-more-icon before:absolute before:-inset-x-1.5 before:-inset-y-2 before:content-[''] active:bg-reaction-bar-pressed-bg active:text-reaction-bar-pressed-icon"
       >
         <MoreVerticalIcon size={16} />
       </button>

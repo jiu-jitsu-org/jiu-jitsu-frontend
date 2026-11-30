@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,9 +18,12 @@ import { useOpenAuthorProfile } from "@/features/community/presentation/use-open
 import { useOpenPostDetail } from "@/features/community/presentation/use-open-post-detail";
 import {
   FEED_LIST_URL,
+  type FeedScrollPosition,
+  takeFeedSnapshot,
   useBoardFeed,
 } from "@/features/community/presentation/use-board-feed";
 import { useInfiniteScroll } from "@/features/community/presentation/use-infinite-scroll";
+import { scrollContainerOf } from "@/features/community/presentation/scroll-container";
 import {
   CONNECTION_LOST_MESSAGE,
   useOnline,
@@ -46,6 +50,7 @@ import {
 } from "@/features/community/presentation/hide-post";
 import { trackContentHide } from "@/features/community/presentation/reaction-analytics";
 import { trackErrorShown } from "@/shared/lib/analytics";
+import { isNativeBridgeAvailable } from "@/shared/lib/native-bridge";
 import { cn } from "@/shared/lib/cn";
 import { IconButton } from "@/shared/ui/icon-button";
 import { RetryIcon } from "@/shared/ui/icons";
@@ -115,11 +120,16 @@ export function CommunityFeedList({
   authorLink = true,
   highlightWords,
   showListEnd = true,
+  totalElements,
+  onTotalChange,
   className,
 }: {
   posts: PostSummary[];
   page: number;
   isLast: boolean;
+  /** 목록 전체 개수(검색 결과 수). 주면 카드를 걷어 내거나 다시 읽을 때 바뀐 개수를 onTotalChange로 알린다. */
+  totalElements?: number;
+  onTotalChange?: (total: number) => void;
   /** 다음 페이지 · 복귀 재조회에 쓸 목록 BFF 경로. 기본은 메인 피드. */
   listUrl?: string;
   /** 카드 작성자 행을 감춘다(모든 카드가 내 글인 목록). */
@@ -144,8 +154,10 @@ export function CommunityFeedList({
   const { block: blockMember, dialog: blockDialog } = useBlockMember();
   const {
     items,
+    page: loadedPage,
     isLast,
     status,
+    total,
     loadMore,
     removePost,
     restorePost,
@@ -154,14 +166,23 @@ export function CommunityFeedList({
     prependNew,
     refreshLoaded,
     reloadLoaded,
+    saveSnapshot,
+    restoreSnapshot,
   } = useBoardFeed(
     {
       items: posts,
       page,
       isLast: initialIsLast,
+      totalElements,
     },
     listUrl,
   );
+
+  // 걷어 내거나(숨김 · 신고 · 삭제 · 차단) 다시 읽어 바뀐 전체 개수를 위(검색 결과 수)에 알린다.
+  const reportTotal = useEffectEvent((next: number) => onTotalChange?.(next));
+  useEffect(() => {
+    if (total !== null) reportTotal(total);
+  }, [total]);
 
   // 접힌 상태로 그릴 카드들. 걷어내는 중(제거 직전)과 되돌린 직후(펼치기 전)가 모두 여기 들어간다.
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<number>>(
@@ -383,13 +404,61 @@ export function CommunityFeedList({
     });
   }, [items]);
 
+  // 웹에서 글을 열었다 뒤로 오면 떠날 때 남긴 목록 · 위치로 되살린다(F1-3). 위 effect가 첫 페이지 id를 적은 뒤에
+  // 되살린 id로 덮어, 되살린 카드가 새로 붙은 카드처럼 떠오르지 않게 한다.
+  const [restorePosition, setRestorePosition] =
+    useState<FeedScrollPosition | null>(null);
+  useLayoutEffect(() => {
+    const snapshot = takeFeedSnapshot(listUrl);
+    if (!snapshot) return;
+    renderedIdsRef.current = new Set(snapshot.items.map((post) => post.id));
+    restoreSnapshot(snapshot);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저 저장소는 그린 뒤에야 읽을 수 있다.
+    setEnteringIds(new Map());
+    setRestorePosition(snapshot.position);
+    // 처음 한 번만 — 같은 목록이 다시 그려질 때만 되살린다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useLayoutEffect(() => {
+    if (restorePosition === null) return;
+    const list = listRef.current;
+    if (!list) return;
+    const scroller = scrollContainerOf(list);
+    const align = () => alignToPosition(list, scroller, restorePosition);
+    align();
+    // 위쪽 카드가 늦게 커지면 보던 글이 밀린다 — Safari는 브라우저가 따라 밀어 주지 않아 잠깐 직접 다시 맞춘다.
+    // 사용자가 손대면(누름 · 굴림 · 키) 바로 그만둔다.
+    const observer = new ResizeObserver(align);
+    observer.observe(list);
+    const stop = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      for (const type of USER_SCROLL_EVENTS)
+        window.removeEventListener(type, stop, true);
+    };
+    const timer = window.setTimeout(stop, RESTORE_REALIGN_MS);
+    for (const type of USER_SCROLL_EVENTS)
+      window.addEventListener(type, stop, { capture: true, passive: true });
+    // 값을 비우지 않는다 — 비우면 다시 그려지며 정리 함수가 돌아 다시 맞추기가 바로 멈춘다. 되살리기는 한 번뿐이다.
+    return stop;
+  }, [restorePosition]);
+
+  /** 웹에서 글을 열기 직전 — 불러온 목록 · 위치를 남긴다. 앱은 목록 웹뷰가 그대로 남아 필요 없다. */
+  const saveBeforeLeave = useCallback(() => {
+    if (isNativeBridgeAvailable()) return;
+    const list = listRef.current;
+    if (!list) return;
+    saveSnapshot(readPosition(list, scrollContainerOf(list)));
+  }, [saveSnapshot]);
+
   // 에러 상태에선 자동 재요청을 멈추고, 사용자가 재시도 버튼으로만 다시 시도하게 한다.
   // 다음 페이지는 끝에서 화면 1.5개쯤 앞에서 미리 받는다 — 튕겨 내리면 200px 앞으로는 응답(0.4~0.6초)이
   // 오기 전에 끝에 닿아 스피너를 본다(#535).
   const sentinelRef = useInfiniteScroll({
     onReach: loadMore,
     enabled: !isLast && status !== "error",
-    resetKey: items.length,
+    // 받은 글이 모두 이미 있던 글이면 개수가 그대로라, 불러온 페이지도 함께 봐야 다시 감시한다(F1-1).
+    resetKey: `${items.length}:${loadedPage}`,
     rootMargin: FEED_PREFETCH_MARGIN,
   });
 
@@ -445,6 +514,7 @@ export function CommunityFeedList({
                 }}
                 // 신고 완료 토스트의 [차단]으로 작성자를 막으면 그 회원 글을 모두 걷어 낸다(#550).
                 onAuthorBlocked={() => removeAuthorPosts(post.author.userId)}
+                onBeforeOpen={saveBeforeLeave}
               />
             </div>
           </div>
@@ -488,6 +558,7 @@ function FeedCardItem({
   onDeleted,
   onRestored,
   onAuthorBlocked,
+  onBeforeOpen,
 }: {
   post: PostSummary;
   /** 목록에서 몇 번째인가(1부터) — 열람 기록(GA, #619)에 싣는다. */
@@ -498,8 +569,14 @@ function FeedCardItem({
   onDeleted: () => void;
   onRestored: () => void;
   onAuthorBlocked: () => void;
+  /** 상세를 열기 직전(웹에서 목록을 떠나기 전 상태 남기기). */
+  onBeforeOpen: () => void;
 }) {
   const openPostDetail = useOpenPostDetail();
+  const openDetail = () => {
+    onBeforeOpen();
+    openPostDetail(post.id, null, { position });
+  };
   const openAuthorProfile = useOpenAuthorProfile();
   const { liked, bookmarked, likes, saves, toggleLike, toggleBookmark } =
     usePostActions(post.id, {
@@ -547,8 +624,8 @@ function FeedCardItem({
           ? openAuthorProfile(post.author.userId, post.viewer.isOwner)
           : undefined
       }
-      onPress={() => openPostDetail(post.id, null, { position })}
-      onPressComment={() => openPostDetail(post.id, null, { position })}
+      onPress={openDetail}
+      onPressComment={openDetail}
       onToggleLike={guard(
         toggleLike,
         "like",
@@ -634,4 +711,64 @@ export function FeedLoadMoreError({
       </IconButton>
     </div>
   );
+}
+
+/** 굴리는 상자(없으면 페이지) 맨 위에서 목록 시작점까지의 거리 — 지금 굴린 정도와 상관없는 값. */
+function listTopIn(list: HTMLElement, scroller: HTMLElement | null): number {
+  const top = list.getBoundingClientRect().top;
+  return scroller
+    ? top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    : top + window.scrollY;
+}
+
+/** 되살린 뒤 위쪽 카드 높이가 바뀌면 다시 맞추는 시간 — 사진 · 대회 카드가 그려질 만큼. */
+const RESTORE_REALIGN_MS = 2000;
+const USER_SCROLL_EVENTS = [
+  "touchstart",
+  "wheel",
+  "keydown",
+  "pointerdown",
+] as const;
+
+/** 지금 보는 자리 — 화면(또는 굴리는 상자) 맨 위에 걸친 글과 그 글의 위치. */
+function readPosition(
+  list: HTMLElement,
+  scroller: HTMLElement | null,
+): FeedScrollPosition {
+  const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+  const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+  const anchor = [
+    ...list.querySelectorAll<HTMLElement>("[data-feed-item]"),
+  ].find((el) => el.getBoundingClientRect().bottom > viewTop);
+  return {
+    anchorPostId: anchor ? Number(anchor.dataset.feedItem) : null,
+    anchorTop: anchor ? anchor.getBoundingClientRect().top - viewTop : 0,
+    offsetFromList: scrollTop - listTopIn(list, scroller),
+  };
+}
+
+/** 남긴 자리로 옮긴다 — 그 글이 있으면 같은 화면 높이에, 없으면 목록 시작점 기준 거리로. */
+function alignToPosition(
+  list: HTMLElement,
+  scroller: HTMLElement | null,
+  position: FeedScrollPosition,
+): void {
+  const target = scroller ?? window;
+  const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+  const anchor =
+    position.anchorPostId === null
+      ? null
+      : list.querySelector<HTMLElement>(
+          `[data-feed-item="${position.anchorPostId}"]`,
+        );
+  if (anchor) {
+    const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+    const drift =
+      anchor.getBoundingClientRect().top - viewTop - position.anchorTop;
+    if (Math.abs(drift) >= 1) target.scrollTo({ top: scrollTop + drift });
+    return;
+  }
+  target.scrollTo({
+    top: listTopIn(list, scroller) + position.offsetFromList,
+  });
 }

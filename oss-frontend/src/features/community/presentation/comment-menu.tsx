@@ -19,7 +19,8 @@ import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { useLoginGuard } from "@/features/community/presentation/use-login-guard";
 import { useBlockMember } from "@/features/community/presentation/use-block-member";
 import { useReportFlow } from "@/features/community/presentation/use-report-flow";
-import { useToast } from "@/shared/ui";
+import { closeDetail } from "@/features/community/presentation/close-detail";
+import { enqueuePendingToast, useToast } from "@/shared/ui";
 import { useNativeDialog } from "@/features/community/presentation/use-native-dialog";
 import { MoreVerticalIcon } from "@/shared/ui/icons";
 
@@ -67,6 +68,7 @@ export function CommentMenu({
   isOwner,
   authorNickname,
   isReply,
+  isPostAuthor = false,
 }: {
   commentId: number;
   /** 대댓글인가 — 삭제 · 되돌리기 기록(GA, #619)의 is_reply. */
@@ -75,6 +77,8 @@ export function CommentMenu({
   authorId: number;
   isOwner: boolean;
   authorNickname: string;
+  /** 글쓴이가 단 댓글인가 — 글쓴이를 차단하면 이 글도 볼 수 없어 다시 읽지 않고 닫는다. */
+  isPostAuthor?: boolean;
 }) {
   const router = useRouter();
   const demo = useIsDemoMode();
@@ -97,7 +101,7 @@ export function CommentMenu({
   async function handleDelete() {
     const confirmed = await confirm({
       title: "댓글 삭제",
-      message: "삭제한 댓글은 복구할 수 없어요.",
+      // "복구할 수 없어요"는 빼 둔다 — 삭제 뒤 토스트의 [되돌리기]로 복구되니 서로 반대되는 말이 된다(QA F3-9).
       confirmText: "삭제",
       destructive: true,
     });
@@ -115,17 +119,18 @@ export function CommentMenu({
       return;
     }
 
+    // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이).
     const response = await bffFetch(`/api/community/comments/${commentId}`, {
       method: "DELETE",
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
-      if (response.status === 401) {
+    if (!response?.ok) {
+      if (response?.status === 401) {
         requestNativeLogin("session_expired");
       }
       toast.show("댓글을 삭제하지 못했어요", {
         tone: "error",
-        error: { status: response.status },
+        error: { status: response?.status },
       });
       return;
     }
@@ -150,7 +155,12 @@ export function CommentMenu({
     const response = await bffFetch(
       `/api/community/comments/${commentId}/restore`,
       { method: "PUT" },
-    );
+    ).catch(() => null);
+
+    if (!response) {
+      toast.show("댓글을 복구하지 못했어요", { tone: "error" });
+      return;
+    }
 
     if (!response.ok) {
       if (response.status === 401) {
@@ -182,8 +192,21 @@ export function CommentMenu({
       { userId: authorId, nickname: authorNickname },
       "comment_menu",
     );
-    // 서버 렌더 목록 재요청 — 차단된 회원의 댓글은 placeholder로, 게시글은 목록에서 빠진다.
-    if (blocked) router.refresh();
+    if (blocked) afterBlocked();
+  }
+
+  /**
+   * 차단 뒤 — 서버 렌더 목록 재요청으로 차단된 회원의 댓글은 placeholder로, 게시글은 목록에서 빠진다.
+   * 글쓴이를 차단했으면 이 글도 열 수 없어 다시 읽으면 없는 글 안내("삭제된 게시글이에요")가 뜬다 — 지운 것처럼
+   * 읽히므로 다시 읽지 않고 차단 완료 문구만 목록에 넘기고 닫는다(닫히는 화면의 토스트는 웹뷰와 함께 사라진다).
+   */
+  function afterBlocked() {
+    if (isPostAuthor) {
+      enqueuePendingToast("유저를 차단했어요", { tone: "success" });
+      closeDetail();
+      return;
+    }
+    router.refresh();
   }
 
   /**
@@ -197,7 +220,7 @@ export function CommentMenu({
       {
         // 완료 토스트의 [차단](#550) — 차단되면 목록을 다시 읽어 그 회원 댓글을 자리 표시로 바꾼다.
         blockTarget: { userId: authorId, nickname: authorNickname },
-        onBlocked: () => router.refresh(),
+        onBlocked: afterBlocked,
       },
     );
     // 예시(데모)는 네트워크 없이 안내만 하므로 서버 재조회도 하지 않는다.

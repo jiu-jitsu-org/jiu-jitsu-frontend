@@ -31,6 +31,8 @@ export function CompetitionPicker({
   onChange,
   currentYear,
   trackClicks = true,
+  open: openProp,
+  onOpenChange,
   // 글쓰기 — 고르지 않아도 된다는 건 화면엔 빼고 읽어 줄 때만 붙인다.
   placeholder = (
     <>
@@ -54,8 +56,19 @@ export function CompetitionPicker({
   placeholder?: ReactNode;
   /** 이름 없는 누름 기록(data-ga) — 고르기 · 지우기에 이름 붙은 이벤트를 따로 남기는 화면(홈 피드)은 끈다. */
   trackClicks?: boolean;
+  /**
+   * 시트 열림을 밖에서 쥘 때(글쓰기) — 뒤로가기가 화면보다 시트를 먼저 닫게 한다(사진 추가 창과 같이).
+   * 주지 않으면 칸이 스스로 쥔다.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  function setOpen(next: boolean) {
+    setOpenState(next);
+    onOpenChange?.(next);
+  }
   const [query, setQuery] = useState("");
   // 서버에서 찾은 결과 — 어떤 검색어의 답인지 함께 들어, 검색어가 바뀌면 지난 답을 쓰지 않는다.
   const [found, setFound] = useState<{
@@ -100,6 +113,15 @@ export function CompetitionPicker({
     top: false,
     bottom: false,
   });
+  // 닫히면(밖에서 닫아도) 다음에 열 때 지난번 흐림이 한 번 비치지 않게 처음 값으로 돌린다(목록은 닫히면 맨 위로 돌아간다).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setEdges({ top: false, bottom: false });
+      setQuery("");
+    }
+  }
   useEffect(() => {
     if (!list) return;
     const observer = new ResizeObserver(() => measureEdges(list));
@@ -117,9 +139,6 @@ export function CompetitionPicker({
 
   function close() {
     setOpen(false);
-    // 다음에 열 때 지난번 흐림이 한 번 비치지 않게 처음 값으로 돌린다(목록은 닫히면 맨 위로 돌아간다).
-    setEdges({ top: false, bottom: false });
-    setQuery("");
   }
 
   return (

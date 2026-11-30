@@ -10,12 +10,13 @@ import {
 import { currentScreenName, type ScreenName } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
+import { useToast } from "@/shared/ui";
 
 /**
  * 게시글 좋아요/북마크 낙관적(optimistic) 토글 훅.
  *
  * 서버에서 받은 초기 상태(liked/bookmarked + counts)를 들고, 토글 시 즉시 UI를 반영한 뒤
- * BFF로 요청한다. 실패하면 이전 상태로 롤백한다. 401(비로그인)이면 네이티브 로그인 유도.
+ * BFF로 요청한다. 실패하면 이전 상태로 롤백하고 실패 토스트로 알린다. 401(비로그인)이면 네이티브 로그인 유도.
  *
  * 쓰기 흐름은 컨벤션의 정본 경로(Browser → app/api → application → infrastructure)를 따른다.
  *
@@ -55,6 +56,7 @@ export function usePostActions(
   contentType: "post" | "balance_game" = "post",
 ) {
   const demo = useIsDemoMode();
+  const toast = useToast();
   const [state, setState] = useState<PostActionsState>(() => toState(initial));
   // 종류별 서버 동기화 진행 중 플래그 — 진행 중엔 시드로 상태를 되돌리지 않는다.
   const [pending, setPending] = useState<Record<ToggleKind, boolean>>({
@@ -104,6 +106,7 @@ export function usePostActions(
     inFlightRef.current[kind] = true;
     setPending((p) => ({ ...p, [kind]: true }));
     let serverActive = startServerActive;
+    let loginRequested = false;
 
     try {
       while (desiredRef.current[kind] !== serverActive) {
@@ -116,6 +119,7 @@ export function usePostActions(
         if (!response.ok) {
           if (response.status === 401) {
             // 비로그인 → 네이티브 로그인 유도(소프트)
+            loginRequested = true;
             requestNativeLogin(kind === "like" ? "like" : "save");
           }
           throw new Error(`${kind} request failed: ${response.status}`);
@@ -167,6 +171,15 @@ export function usePostActions(
       desiredRef.current[kind] = serverActive;
       const settled = serverActive;
       setState((prev) => applyToggle(prev, kind, settled));
+      // 말없이 꺼지면 눌렸는지 알 수 없다(망 끊김 · 지워진 글) — 401은 로그인 안내가 대신한다.
+      if (!loginRequested) {
+        toast.show(
+          kind === "like"
+            ? "좋아요를 반영하지 못했어요"
+            : "북마크를 반영하지 못했어요",
+          { tone: "error" },
+        );
+      }
     } finally {
       inFlightRef.current[kind] = false;
       setPending((p) => ({ ...p, [kind]: false }));

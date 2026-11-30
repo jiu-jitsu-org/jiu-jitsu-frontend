@@ -403,7 +403,8 @@ function FeedCardMoreSlot({
       onClick={onPressMore}
       aria-label="게시물 메뉴 열기"
       className={cn(
-        "inline-flex h-7 w-8 items-center justify-center text-feed-card-header-more-icon",
+        // 보이는 크기는 28x32 그대로, 누르는 자리만 보이지 않게 44x44로 넓힌다.
+        "relative inline-flex h-7 w-8 items-center justify-center text-feed-card-header-more-icon before:absolute before:-inset-x-1.5 before:-inset-y-2 before:content-['']",
         className,
       )}
     >
@@ -535,7 +536,8 @@ export function FeedCardBody({
           type="button"
           data-ga="body_more"
           onClick={handleExpand}
-          className="self-start text-base leading-6 font-normal text-feed-card-body-more-text"
+          // 누르는 자리만 위아래 10 · 좌우 8 넓혀 44 높이로(보이는 글자 자리는 그대로).
+          className="relative self-start text-base leading-6 font-normal text-feed-card-body-more-text before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']"
         >
           더보기
         </button>
@@ -713,7 +715,12 @@ export function FeedCardReactions({
       <ReactionButton
         icon={<CommentIcon size={REACTION_ICON_SIZE} filled={commented} />}
         count={counts.comments}
-        label={`댓글 ${counts.comments}개`}
+        // 댓글은 상세로 가는 버튼이라 켜짐(aria-pressed) 대신 라벨로 내 댓글이 있음을 알린다.
+        label={
+          commented
+            ? `댓글 ${counts.comments}개, 내 댓글 있음`
+            : `댓글 ${counts.comments}개`
+        }
         active={commented}
         activeColorClass="text-reaction-bar-active-comment-icon"
         onClick={onPressComment}
@@ -830,7 +837,8 @@ function ReactionButton({
         : {
             type: "button" as const,
             onClick,
-            "aria-pressed": activeColorClass ? active : undefined,
+            // 켜고 끄는 버튼(좋아요 · 저장)만 스위치로 읽힌다 — 댓글은 상세로 가는 버튼이다.
+            "aria-pressed": popOnActivate ? active : undefined,
           })}
       aria-label={label}
       className={cn(

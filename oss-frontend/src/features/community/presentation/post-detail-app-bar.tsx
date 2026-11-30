@@ -181,17 +181,18 @@ export function PostDetailAppBar({
       return;
     }
 
+    // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이).
     const response = await bffFetch(`/api/community/posts/${postId}`, {
       method: "DELETE",
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
-      if (response.status === 401) {
+    if (!response?.ok) {
+      if (response?.status === 401) {
         requestNativeLogin("session_expired");
       }
       toast.show("게시글을 삭제하지 못했어요", {
         tone: "error",
-        error: { status: response.status },
+        error: { status: response?.status },
       });
       return;
     }

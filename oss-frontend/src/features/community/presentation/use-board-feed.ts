@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   FEED_PAGE_SIZE,
   type PostList,
   type PostSummary,
 } from "@/features/community/domain/post-summary";
+import { readBlockChangedAt } from "@/features/community/presentation/block-change-watcher";
 import { track } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 
@@ -22,6 +23,7 @@ import { bffFetch } from "@/shared/lib/http/bff-fetch";
  * - 카드를 걷어 내면(숨기기 · 신고 · 삭제 · 차단) 서버 목록도 그만큼 당겨져, 다음 페이지가 경계의 글을 건너뛴다.
  *   걷어 낸 뒤 첫 loadMore는 당겨진 만큼 앞 페이지까지 다시 받아 메운다(#522).
  * - 실패하면 status="error"로 두고 loadMore 재호출(재시도)로 같은 페이지를 다시 시도한다.
+ * - 받은 페이지가 비었으면 끝으로 본다 — 서버가 빈 페이지를 "끝 아님"으로 줘도 같은 자리에서 계속 부르지 않게.
  *
  * listUrl은 목록 출처(BFF 경로)다. 기본은 메인 피드이고, 내 커뮤니티 활동(쓴 글 · 저장)처럼
  * 항목 모양이 같은 다른 목록은 경로만 바꿔 같은 훅을 쓴다. 문자열이라 참조가 안정적이다.
@@ -36,12 +38,19 @@ export function useBoardFeed(
     items: PostSummary[];
     page: number;
     isLast: boolean;
+    /** 목록 전체 개수(검색 결과 수). 주면 걷어 낸 만큼 뺀 개수를 `total`로 돌려준다. */
+    totalElements?: number;
   },
   listUrl: string = FEED_LIST_URL,
 ) {
   const [items, setItems] = useState<PostSummary[]>(initial.items);
   const [page, setPage] = useState(initial.page);
   const [isLast, setIsLast] = useState(initial.isLast);
+  // 전체 개수 — 서버가 준 값에서 지금 걷어 낸 글 수를 뺀다. 통째로 다시 읽으면(reloadLoaded) 서버 값으로 맞춘다.
+  const [baseTotal, setBaseTotal] = useState(initial.totalElements ?? null);
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
   const [status, setStatus] = useState<FeedStatus>("idle");
   // setState는 비동기라 연속 호출 사이 가드가 새므로, 진행 여부는 ref로 즉시 판정한다.
   const loadingRef = useRef(false);
@@ -51,6 +60,8 @@ export function useBoardFeed(
   const reloadSeqRef = useRef(0);
   // 마지막으로 페이지 경계를 맞춘 뒤 걷어 낸 글 — 서버 목록이 이만큼 당겨져 있다(#522). 되돌리면 뺀다.
   const shiftedIdsRef = useRef(new Set<number>());
+  // 통째로 다시 읽기(reloadLoaded)가 실패해 아직 서버와 못 맞춘 상태 — 다시 보이거나 연결이 돌아오면 다시 읽는다.
+  const reloadPendingRef = useRef(false);
 
   // 걷어낸 항목을 원래 위치와 함께 기억한다 — 되돌리기가 복원할 데이터를 목록만 알고 있기 때문.
   // (상세에서 숨긴 경우 상세는 이미 닫혀 있어 게시글 데이터를 들고 있지 않다.)
@@ -99,7 +110,7 @@ export function useBoardFeed(
       for (const id of shifted) shiftedIdsRef.current.delete(id);
       pageRef.current = list.page;
       setPage(list.page);
-      setIsLast(list.isLast);
+      setIsLast(list.isLast || list.items.length === 0);
       setStatus("idle");
       // 이어 받기 기록(GA, #619) — page는 첫 묶음을 1로 센 순번(서버 page는 0부터).
       track("list_load_more", { page: list.page + 1 });
@@ -123,6 +134,7 @@ export function useBoardFeed(
       shiftedIdsRef.current.add(postId);
       return prev.filter((post) => post.id !== postId);
     });
+    setRemovedIds((prev) => (prev.has(postId) ? prev : new Set(prev).add(postId)));
   }, []);
 
   /**
@@ -139,6 +151,12 @@ export function useBoardFeed(
       shiftedIdsRef.current.delete(post.id);
       const at = Math.min(Math.max(index, 0), prev.length);
       return [...prev.slice(0, at), post, ...prev.slice(at)];
+    });
+    setRemovedIds((prev) => {
+      if (!prev.has(post.id)) return prev;
+      const next = new Set(prev);
+      next.delete(post.id);
+      return next;
     });
   }, []);
 
@@ -217,7 +235,8 @@ export function useBoardFeed(
    * 카드의 author.userId는 목록 응답에 없을 수 있어(0) 웹이 직접 골라낼 수 없다. 불러온 페이지 수는 그대로 둔다 —
    * 해제로 글이 늘면 끝의 몇 장은 다음 페이지로 밀려 빠지고(다음 loadMore가 다시 붙인다), 위에서 글이 빠지거나 끼면
    * 보던 카드도 그만큼 밀린다. 메시지는 피드가 가려진 동안 오고 다시 보일 때 한 번 반영되므로 감수한다.
-   * 한 페이지라도 실패하면 손대지 않는다 — 일부만 바꾸면 페이지 사이 글이 빠지거나 겹친다.
+   * 한 페이지라도 실패하면 손대지 않는다 — 일부만 바꾸면 페이지 사이 글이 빠지거나 겹친다. 대신 "아직 못 맞춤"으로 남겨
+   * 다음에 화면이 다시 보이거나 연결이 돌아올 때 다시 읽는다(아래 effect).
    * 더 새 다시 읽기가 시작됐으면 이 결과는 버리고, 다시 읽는 사이 다음 페이지가 붙었으면 늘어난 범위로 다시 읽는다
    * (붙은 페이지는 차단 전 기준일 수 있고, 지금 결과로 바꾸면 그 페이지가 빠진다).
    */
@@ -232,7 +251,10 @@ export function useBoardFeed(
       );
       if (seq !== reloadSeqRef.current) return;
       if (pageRef.current !== lastPage) continue;
-      if (lists.some((list) => list === null)) return;
+      if (lists.some((list) => list === null)) {
+        reloadPendingRef.current = true;
+        return;
+      }
 
       const loaded = lists as PostList[];
       // 페이지 경계에서 같은 글이 두 번 올 수 있어 먼저 온 쪽만 남긴다.
@@ -243,16 +265,69 @@ export function useBoardFeed(
         ),
       );
       setIsLast(loaded[loaded.length - 1].isLast);
-      // 서버 기준으로 통째로 바꿨으니 페이지 경계도 맞춰졌다.
+      // 서버 기준으로 통째로 바꿨으니 페이지 경계 · 전체 개수도 맞춰졌다.
       shiftedIdsRef.current.clear();
+      setBaseTotal((prev) =>
+        prev === null ? prev : loaded[loaded.length - 1].totalElements,
+      );
+      setRemovedIds(new Set());
+      reloadPendingRef.current = false;
       return;
     }
   }, [listUrl]);
 
+  // 못 맞춘 다시 읽기는 화면이 다시 보이거나 연결이 돌아올 때 다시 시도한다 — 차단한 회원 글이 새로고침 전까지 남지 않게.
+  const retryPendingReload = useEffectEvent(() => {
+    if (reloadPendingRef.current) void reloadLoaded();
+  });
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") retryPendingReload();
+    };
+    const handleOnline = () => retryPendingReload();
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
+
+  /** 웹에서 글을 열어 목록을 떠나기 전에 불러온 목록 · 위치를 남긴다(F1-3). */
+  const saveSnapshot = useCallback(
+    (position: FeedScrollPosition) => {
+      saveFeedSnapshot({
+        listUrl,
+        items,
+        page,
+        isLast,
+        baseTotal,
+        removedIds: [...removedIds],
+        position,
+        savedAt: Date.now(),
+      });
+    },
+    [baseTotal, isLast, items, listUrl, page, removedIds],
+  );
+
+  /** 남겨 둔 목록으로 되돌린다 — 뒤로 와 첫 페이지만 다시 그려졌을 때. */
+  const restoreSnapshot = useCallback((snapshot: FeedSnapshot) => {
+    setItems(snapshot.items);
+    pageRef.current = snapshot.page;
+    setPage(snapshot.page);
+    setIsLast(snapshot.isLast);
+    // 검색 결과 수도 떠날 때 값으로 — 첫 페이지 값으로 돌아가면 보이는 카드와 수가 어긋난다.
+    setBaseTotal(snapshot.baseTotal);
+    setRemovedIds(new Set(snapshot.removedIds));
+    shiftedIdsRef.current.clear();
+  }, []);
+
   return {
     items,
+    page,
     isLast,
     status,
+    total: baseTotal === null ? null : Math.max(0, baseTotal - removedIds.size),
     loadMore,
     removePost,
     restorePost,
@@ -261,7 +336,97 @@ export function useBoardFeed(
     prependNew,
     refreshLoaded,
     reloadLoaded,
+    saveSnapshot,
+    restoreSnapshot,
   };
+}
+
+/**
+ * 웹에서 글을 열었다 뒤로 오면 목록이 서버가 준 첫 페이지로 다시 그려져 내려 보던 글 · 위치를 잃는다(F1-3).
+ * 떠날 때 불러온 목록 · 위치를 이 탭(sessionStorage)에 남기고, 뒤로 와 같은 목록이 다시 그려지면 되살린다.
+ * 앱은 상세가 새 웹뷰라 목록이 그대로 남아 쓰지 않는다.
+ */
+export type FeedSnapshot = {
+  listUrl: string;
+  items: PostSummary[];
+  page: number;
+  isLast: boolean;
+  baseTotal: number | null;
+  removedIds: number[];
+  position: FeedScrollPosition;
+  savedAt: number;
+  /** 떠난 방문 기록 칸에 단 표식 — 그 칸으로 돌아왔을 때만 되살린다. */
+  entryId: string;
+};
+
+/**
+ * 떠날 때 보던 자리 — 화면 맨 위에 걸친 글과 그 글의 화면 속 높이. 픽셀(scrollTop)로 남기지 않는 이유: 뒤로 오면
+ * 위쪽 카드들(사진 · 대회 카드)이 처음엔 낮게 그려졌다 커져, 같은 픽셀이면 1000px 넘게 아래 글이 보였다.
+ * 글이 없으면(빈 목록) 목록 시작점에서 내려온 거리로 맞춘다.
+ */
+export type FeedScrollPosition = {
+  anchorPostId: number | null;
+  anchorTop: number;
+  offsetFromList: number;
+};
+
+const FEED_SNAPSHOT_KEY = "community-feed-snapshot";
+/** 이보다 오래 지나 돌아오면 새 목록이 낫다. */
+const FEED_SNAPSHOT_TTL_MS = 30 * 60 * 1000;
+
+/** 목록을 떠날 때 그 방문 기록 칸(history.state)에 다는 표식 이름. */
+const FEED_ENTRY_MARK = "ossFeedSnapshot";
+
+function saveFeedSnapshot(snapshot: Omit<FeedSnapshot, "entryId">): void {
+  try {
+    const entryId = `${snapshot.savedAt}-${Math.random().toString(36).slice(2, 8)}`;
+    // 떠나는 목록의 방문 기록 칸에 표식을 단다 — 뒤로 오면 브라우저가 이 칸(과 표식)을 되돌려 준다.
+    // Next가 쓰는 값은 그대로 두고 표식만 더한다.
+    window.history.replaceState(
+      { ...(window.history.state ?? {}), [FEED_ENTRY_MARK]: entryId },
+      "",
+    );
+    sessionStorage.setItem(
+      FEED_SNAPSHOT_KEY,
+      JSON.stringify({ ...snapshot, entryId } satisfies FeedSnapshot),
+    );
+  } catch {
+    // 저장소를 못 쓰면(사생활 모드 · 용량) 되살리지 않을 뿐이다.
+  }
+}
+
+/** 이 목록의 기록이 있고 뒤로 와서 다시 그려진 것이면 꺼낸다(꺼내면 지운다). */
+export function takeFeedSnapshot(listUrl: string): FeedSnapshot | null {
+  try {
+    const raw = sessionStorage.getItem(FEED_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const snapshot = JSON.parse(raw) as FeedSnapshot;
+    // 다른 목록(홈이 바꾸기 전 탭을 먼저 그린 경우)이면 남겨 둔다 — 주소의 탭 목록이 곧 다시 그려진다.
+    if (snapshot.listUrl !== listUrl) return null;
+    // 떠난 그 방문 기록 칸으로 돌아온 게 아니면(탭 바 '홈'처럼 새로 온 목록) 꺼내지 않는다 — 뒤로 올 때를 위해 남겨 둔다.
+    if (!cameBackTo(snapshot)) return null;
+    sessionStorage.removeItem(FEED_SNAPSHOT_KEY);
+    if (Date.now() - snapshot.savedAt > FEED_SNAPSHOT_TTL_MS) return null;
+    // 떠난 사이 차단을 바꿨으면(상세에서 글쓴이 · 댓글 작성자 차단) 남긴 목록에 그 회원 글이 있을 수 있다 — 새 목록으로.
+    if (readBlockChangedAt() > snapshot.savedAt) return null;
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 떠난 그 방문 기록 칸으로 뒤로 · 앞으로 돌아왔는지 — 같은 문서 안(Next 라우터)이든 문서째 다시 열렸든 브라우저가
+ * 그 칸의 history.state를 되돌려 준다. popstate로 알아채려 하면 Next가 먼저 화면을 그려 늦는다.
+ * 같은 칸을 새로고침한 경우는 새 목록이 낫다.
+ */
+function cameBackTo(snapshot: FeedSnapshot): boolean {
+  const state = window.history.state as Record<string, unknown> | null;
+  if (state?.[FEED_ENTRY_MARK] !== snapshot.entryId) return false;
+  const navigation = performance.getEntriesByType("navigation")[0] as
+    | PerformanceNavigationTiming
+    | undefined;
+  return !(navigation?.type === "reload" && performance.timeOrigin > snapshot.savedAt);
 }
 
 /** 목록 BFF 경로에 페이지 조건을 붙인다(page는 0부터). listUrl에 쿼리스트링이 없어도 동작한다. */

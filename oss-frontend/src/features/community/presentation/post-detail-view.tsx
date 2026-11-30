@@ -125,8 +125,9 @@ export function PostDetailView({
                   <PostDetailImages images={post.images} />
                 ) : null}
                 {attachment}
-                {/* 본문(또는 이미지) 아래 태그 24 = article gap-4(16) + mt-2(8) */}
-                <PostTags tags={post.tags} className="mt-2" />
+                {/* 본문(또는 이미지) 아래 태그 24 = article gap-4(16) + mt-2(8).
+                    왼쪽 끝은 본문 글줄에 맞춰 2 들인다(PostDetailBody의 시각 보정 pl-0.5와 같은 값). */}
+                <PostTags tags={post.tags} className="mt-2 pl-0.5" />
               </article>
 
               {/* 액션바: 태그 아래 48(글이 끝나고 반응 버튼으로 넘어가는 걸 또렷하게 — 버튼 줄↔디바이더 24의 두 배), 디바이더 없음, 우측 정렬 */}

@@ -41,6 +41,12 @@ import {
  */
 const DIALOG_RESULT_TIMEOUT_MS = 5 * 60_000;
 
+/**
+ * 사진 고르기 대기 상한 — 앨범에서 고르는 데 5분을 넘기는 일이 있어(끝나면 고른 사진이 조용히 버려졌다) 크게 둔다.
+ * 앱은 취소도 결과로 보내고, 모르는 앱은 호출부가 먼저 가르므로 대기자가 남을 걱정은 적다.
+ */
+const PHOTO_PICK_TIMEOUT_MS = 60 * 60_000;
+
 type PendingRequest = {
   resolve: (message: InboundMessage) => void;
   timeoutId: ReturnType<typeof setTimeout>;
@@ -102,6 +108,7 @@ function requestFromNative<R>(
   payload: { requestId: string },
   parse: (message: InboundMessage) => R,
   timeoutValue: R,
+  timeoutMs = DIALOG_RESULT_TIMEOUT_MS,
 ): Promise<R> {
   if (!isNativeBridgeAvailable()) {
     return Promise.reject(new Error("native bridge unavailable"));
@@ -118,7 +125,7 @@ function requestFromNative<R>(
 
     const timeoutId = setTimeout(
       () => settle(timeoutValue),
-      DIALOG_RESULT_TIMEOUT_MS,
+      timeoutMs,
     );
 
     pending.set(payload.requestId, {
@@ -266,6 +273,7 @@ export function requestNativePhotos(
       return { files, failedCount };
     },
     { files: [], failedCount: 0 },
+    PHOTO_PICK_TIMEOUT_MS,
   );
 }
 

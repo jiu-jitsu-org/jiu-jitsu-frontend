@@ -75,9 +75,13 @@ export function CommentItem({
   // 삭제된 댓글은 목록에서 빼지 않고 자리 표시만 남긴다 — 대댓글(children)은 그대로 노출된다.
   // 신고보다 먼저 본다: 신고해 둔 댓글이 뒤이어 삭제됐다면 최종 상태는 삭제다.
   // 되돌리기(복구)는 삭제를 띄운 ⋮ 메뉴 토스트가 쥔다(#370) — 자리 표시 자체에는 버튼을 두지 않는다.
+  // 삭제는 모두에게 같이 보이므로 남이 지운 댓글은 "삭제된"으로 쓴다(내가 지운 것처럼 읽히지 않게).
   if (comment.isDeleted) {
     return (
-      <CommentPlaceholder message="삭제한 댓글입니다." isReply={isReply}>
+      <CommentPlaceholder
+        message={comment.isOwner ? "삭제한 댓글입니다." : "삭제된 댓글입니다."}
+        isReply={isReply}
+      >
         {replies}
       </CommentPlaceholder>
     );
@@ -148,9 +152,10 @@ export function CommentItem({
           <AuthorProfileLink
             userId={comment.author.userId}
             isOwner={comment.isOwner}
-            className="flex items-center gap-0.5"
+            className="flex min-w-0 items-center gap-0.5"
           >
-            <span className="text-body-s text-text-primary">
+            {/* 좁은 폭에서 닉네임이 길면 두 줄로 꺾여 본문과 겹치지 않게 말줄임한다 — 배지·날짜는 줄이지 않는다. */}
+            <span className="truncate text-body-s text-text-primary">
               {comment.author.nickname}
             </span>
             {comment.author.isCoach ? <CoachBadge /> : null}
@@ -163,14 +168,14 @@ export function CommentItem({
           </AuthorProfileLink>
           {comment.isPostAuthor ? (
             // 작성자 배지: comment-author-badge 토큰, radius 4, 패딩 좌우4·상하2, Label M
-            <span className="rounded bg-comment-author-badge-bg px-1 py-0.5 text-label-m text-comment-author-badge-text">
+            <span className="shrink-0 rounded bg-comment-author-badge-bg px-1 py-0.5 text-label-m text-comment-author-badge-text">
               작성자
             </span>
           ) : null}
           {/* 날짜: Label M, feed-card/header/date-text. 댓글·대댓글은 상대 시간 고정(정책 2). */}
           <RelativeTime
             iso={comment.createdAt}
-            className="text-label-m text-feed-card-header-date-text"
+            className="shrink-0 text-label-m text-feed-card-header-date-text"
           />
         </div>
         {/* 본문: 프로필 행과 간격 2, 닉네임 좌측 정렬(컬럼 기준), n줄 전부 노출(클램프 없음).
@@ -232,6 +237,7 @@ export function CommentItem({
             isOwner={comment.isOwner}
             authorNickname={comment.author.nickname}
             isReply={isReply}
+            isPostAuthor={comment.isPostAuthor}
           />
         </div>
 

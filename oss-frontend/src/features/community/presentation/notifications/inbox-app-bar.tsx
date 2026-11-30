@@ -44,7 +44,7 @@ export function InboxAppBar({
 
   return (
     <AppBarShell className="h-10 items-start px-4 pt-[calc(var(--safe-area-top)+12px)]">
-      {/* 좌측 뒤로가기 — 터치 영역 = 둥근 사각(36). */}
+      {/* 좌측 뒤로가기 — 보이는 둥근 사각 36, 누르는 자리만 위아래 4씩 넓혀 44. */}
       {showBack && hydrated ? (
         <IconButton
           // 뒤로 가기는 회색 — 옆 파란 '모두 읽음'보다 눈에 덜 띄게(글쓰기 앱바와 같은 규칙).
@@ -53,6 +53,7 @@ export function InboxAppBar({
           data-ga="back"
           onClick={closeDetail}
           aria-label="뒤로 가기"
+          className="relative before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
         >
           <ChevronLeftIcon size={20} />
         </IconButton>
@@ -70,7 +71,8 @@ export function InboxAppBar({
         size="s"
         onClick={onMarkAllRead}
         disabled={!canMarkAllRead || !onMarkAllRead}
-        className="ml-auto h-9 text-body-s font-semibold"
+        // 보이는 높이 36 그대로, 누르는 자리만 위아래 4씩 넓혀 44.
+        className="relative ml-auto h-9 text-body-s font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
       >
         모두 읽음
       </Button>

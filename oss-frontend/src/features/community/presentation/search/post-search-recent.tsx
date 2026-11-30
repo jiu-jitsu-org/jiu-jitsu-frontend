@@ -58,13 +58,14 @@ export function PostSearchRecent({
             >
               {keyword}
             </button>
-            {/* ×: 보이는 아이콘 16, 누를 자리 36. 오른쪽 끝을 '전체 지우기' 글자 끝과 맞춘다. */}
+            {/* ×: 보이는 아이콘 16, 상자 36. 오른쪽 끝을 '전체 지우기' 글자 끝과 맞춘다.
+                누를 자리만 위아래 · 오른쪽으로 4씩 넓혀 44 높이로(왼쪽은 검색어 줄 자리라 넓히지 않는다). */}
             <IconButton
               size="s"
               data-ga="recent_remove"
               onClick={() => onRemove(keyword)}
               aria-label={`'${keyword}' 최근 검색에서 지우기`}
-              className="-mr-2.5 text-icon-tertiary"
+              className="relative -mr-2.5 text-icon-tertiary before:absolute before:-inset-y-1 before:left-0 before:-right-1 before:content-['']"
             >
               <CloseIcon size={16} />
             </IconButton>

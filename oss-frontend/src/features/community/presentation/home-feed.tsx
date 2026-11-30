@@ -182,7 +182,21 @@ export function HomeFeed({
   // 대회 조건은 대회 이름이 있어야 그려서 서버가 연 화면만 믿는다.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.has("competitionId")) return;
+    if (params.has("competitionId")) {
+      // 없거나 공개 안 된 대회라 서버가 전체로 열었으면 주소에서도 뺀다 — 공유한 주소가 받는 사람에게 다르게 열리지 않게.
+      if (initialFilter.competitionId === null) {
+        const search = feedFilterSearch(initialFilter);
+        const kept = subview
+          ? `${search ? `${search}&` : "?"}view=subview`
+          : search;
+        window.history.replaceState(
+          null,
+          "",
+          `${window.location.pathname}${kept}`,
+        );
+      }
+      return;
+    }
     const fromUrl = parseFeedFilter(
       { categoryId: params.get("categoryId") },
       categories,
@@ -455,7 +469,8 @@ function CategoryTabs({
                 // 하나만 고르는 탭 줄 — 글쓰기 카테고리 칩과 같은 면 칩(테두리 칩은 여러 개 켜는 필터용).
                 tone="tint"
                 onClick={() => onSelect(tab.id)}
-                className="h-auto min-h-8 py-1 whitespace-nowrap"
+                // 누르는 자리만 위아래 6씩 보이지 않게 넓혀 44로(줄 위아래 여백 12 안에 든다).
+                className="relative h-auto min-h-8 py-1 whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
               >
                 {tab.name}
               </Chip>
@@ -590,9 +605,11 @@ function FeedListContent({
       );
     }
     return (
+      // 위에 밸런스 판 · 탭 줄이 있어 화면 높이 가운데에 두면 재시도가 화면 아래로 밀린다 — 빈 화면처럼 위에서 띄운다.
       <FeedErrorState
         onRetry={clientLoaded ? onRetry : undefined}
         error={{ status: result.status, code: result.code }}
+        className="min-h-0 justify-start pt-20 pb-[91px]"
       />
     );
   }

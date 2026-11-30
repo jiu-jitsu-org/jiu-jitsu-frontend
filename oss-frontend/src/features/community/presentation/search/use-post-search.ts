@@ -8,6 +8,10 @@ import {
   searchResultBucket,
 } from "@/features/community/domain/post-search";
 import type { PostList } from "@/features/community/domain/post-summary";
+import {
+  clearRevalidated,
+  peekRevalidateTarget,
+} from "@/features/community/presentation/dirty-posts";
 import { feedPageUrl } from "@/features/community/presentation/use-board-feed";
 import { track } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
@@ -129,6 +133,31 @@ export function usePostSearch({
     },
     [run],
   );
+
+  // 0건 화면에는 목록이 없어 작성 후 복귀 감지(useFeedRevalidate)가 돌지 않는다 — '이 주제로 글쓰기'로 글을 쓰고
+  // 돌아오면 같은 검색어로 다시 읽는다(홈 빈 화면과 같은 방식).
+  const emptyKeyword =
+    state.status === "done" && state.list.items.length === 0
+      ? state.keyword
+      : null;
+  useEffect(() => {
+    if (emptyKeyword === null) return;
+    function reloadAfterWrite() {
+      if (document.visibilityState !== "visible" || emptyKeyword === null) {
+        return;
+      }
+      const target = peekRevalidateTarget();
+      if (target.createdPostId === null) return;
+      clearRevalidated(target);
+      run(emptyKeyword, null);
+    }
+    window.addEventListener("pageshow", reloadAfterWrite);
+    document.addEventListener("visibilitychange", reloadAfterWrite);
+    return () => {
+      window.removeEventListener("pageshow", reloadAfterWrite);
+      document.removeEventListener("visibilitychange", reloadAfterWrite);
+    };
+  }, [emptyKeyword, run]);
 
   /** 실패한 검색을 다시 읽는다(기록은 남기지 않는다). */
   const retry = useCallback(() => {

@@ -61,6 +61,8 @@ export function ReactionBarButton({
       className={cn(
         // group: :active는 눌린 요소와 조상에만 매칭돼 자식 span이 안 걸린다 → group-active로 전달.
         "group inline-flex h-7 items-center rounded-10 px-2",
+        // 누르는 영역만 위아래 8씩 보이지 않게 넓혀 44를 만든다(보이는 높이 28은 그대로).
+        "relative before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']",
         // Active는 배경을 Default 그대로 두고, 눌린 동안에만 pressed 배경으로 바뀐다.
         "bg-reaction-bar-detail-default-bg active:bg-reaction-bar-detail-pressed-bg",
         text !== null && "gap-1",

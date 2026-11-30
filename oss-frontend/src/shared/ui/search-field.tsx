@@ -72,8 +72,9 @@ export function SearchField({
             onValueChange("");
             inputRef.current?.focus();
           }}
-          // 보이는 동그라미는 20, 누를 자리는 32.
-          className="group flex size-8 flex-none items-center justify-center rounded-full"
+          // 보이는 동그라미는 20, 상자는 32. 누를 자리만 위아래 · 오른쪽으로 6씩 보이지 않게 넓혀 44 높이로
+          // (왼쪽은 입력칸 글자 자리라 넓히지 않는다).
+          className="group relative flex size-8 flex-none items-center justify-center rounded-full before:absolute before:-inset-y-1.5 before:left-0 before:-right-1.5 before:content-['']"
         >
           <ClearIcon
             size={20}

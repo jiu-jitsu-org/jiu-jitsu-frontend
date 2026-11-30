@@ -11,12 +11,15 @@
  * - 저장소를 못 쓰는 환경(사생활 보호 모드 등)이면 아무것도 남기지 않는다 — 되살리지 않을 뿐이다.
  */
 
+import type { ReplyTarget } from "@/features/community/presentation/comment-reply-context";
+
 const STORAGE_KEY = "oss:comment-drafts";
 
 /** 보관 기간 — 하루(#528 결정). */
 export const COMMENT_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
-type DraftEntry = { body: string; savedAt: number };
+/** reply: 쓰던 글이 답글이었으면 그 대상("○○님에게 답장" · 부모 댓글 · 태그한 대댓글) — 글과 함께 되살린다. */
+type DraftEntry = { body: string; savedAt: number; reply?: ReplyTarget };
 
 type DraftStore = {
   userId: string;
@@ -65,11 +68,38 @@ export function readCommentDraft(
   return isFresh(entry, now) ? entry.body : null;
 }
 
+/** 이 초안이 답글이었으면 그 대상. 모양이 어긋난 값(구버전 초안 등)은 없는 것으로 본다. */
+export function readCommentDraftReply(
+  userId: string,
+  contentId: number,
+  now = Date.now(),
+): ReplyTarget | null {
+  const store = readStore();
+  if (!store || store.userId !== userId) return null;
+  const entry = store.drafts[String(contentId)];
+  if (!isFresh(entry, now)) return null;
+  const reply = entry.reply;
+  if (
+    typeof reply?.parentId !== "number" ||
+    typeof reply.nickname !== "string"
+  ) {
+    return null;
+  }
+  return {
+    parentId: reply.parentId,
+    nickname: reply.nickname,
+    ...(typeof reply.mentionCommentId === "number"
+      ? { mentionCommentId: reply.mentionCommentId }
+      : {}),
+  };
+}
+
 /** 초안을 남긴다. 빈 글이면 그 글의 초안을 지운다(입력칸을 모두 지움 · 등록 성공). */
 export function saveCommentDraft(
   userId: string,
   contentId: number,
   body: string,
+  reply: ReplyTarget | null = null,
   now = Date.now(),
 ): void {
   const store = readStore();
@@ -80,7 +110,11 @@ export function saveCommentDraft(
       if (isFresh(entry, now)) drafts[key] = entry;
     }
   }
-  if (body) drafts[String(contentId)] = { body, savedAt: now };
+  if (body) {
+    drafts[String(contentId)] = reply
+      ? { body, savedAt: now, reply }
+      : { body, savedAt: now };
+  }
   else delete drafts[String(contentId)];
 
   try {

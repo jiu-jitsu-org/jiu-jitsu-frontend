@@ -64,6 +64,7 @@ export function PostCompetitionCard({
   const interested = interest.isInterested(competition.id);
 
   const [year, month, day] = competition.date.split("-").map(Number);
+  const meta = metaLine(competition);
 
   return (
     <div
@@ -94,7 +95,8 @@ export function PostCompetitionCard({
             {competition.name}
           </CompetitionDetailLink>
         </p>
-        <div className="mt-1 flex min-w-0 items-center gap-1.5">
+        {/* 칩 옆 장소 칸이 120보다 좁아지면(320 폭 등) 장소 줄만 아랫줄로 내려 넓게 보인다(QA R-5). */}
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {ended ? (
             <StatusChip
               size="s"
@@ -112,9 +114,12 @@ export function PostCompetitionCard({
               currentYear={currentYear}
             />
           ) : null}
-          <span className="min-w-0 truncate text-[13px] leading-[18px] text-text-secondary">
-            {metaLine(competition)}
-          </span>
+          {/* 장소 · 부문이 비면 그리지 않는다 — 빈 칸이 아랫줄로 내려가 빈 줄을 만들지 않게. */}
+          {meta ? (
+            <span className="min-w-[min(100%,7.5rem)] flex-1 truncate text-[13px] leading-[18px] text-text-secondary">
+              {meta}
+            </span>
+          ) : null}
         </div>
       </div>
       {ended ? null : (

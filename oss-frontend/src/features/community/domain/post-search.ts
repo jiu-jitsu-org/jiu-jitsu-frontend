@@ -21,9 +21,17 @@ export const RECENT_SEARCH_LIMIT = 10;
 /** 검색어 길이 상한 — 주소가 너무 길어져 요청이 실패하지 않게 자른다. */
 export const SEARCH_KEYWORD_MAX_LENGTH = 100;
 
-/** 검색어를 다듬는다 — 앞뒤 공백을 빼고 사이 공백은 하나로, 100자까지. 비면 "" (요청하지 않는다). */
+/**
+ * 검색어를 다듬는다 — 앞뒤 공백을 빼고 사이 공백은 하나로, 100자까지. 비면 "" (요청하지 않는다).
+ * 100번째 자리에 이모지(두 칸짜리 글자)가 걸려 반쪽만 남으면 뺀다 — 반쪽 글자는 주소에 담지 못해 검색이 늘 실패한다.
+ */
 export function normalizeSearchKeyword(raw: string): string {
-  return raw.trim().replace(/\s+/g, " ").slice(0, SEARCH_KEYWORD_MAX_LENGTH).trim();
+  return raw
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, SEARCH_KEYWORD_MAX_LENGTH)
+    .replace(/\p{Cs}/gu, "")
+    .trim();
 }
 
 /** 검색어를 단어로 나눈다 — 소문자, 같은 단어는 하나로, 10개까지(서버와 같은 규칙). */

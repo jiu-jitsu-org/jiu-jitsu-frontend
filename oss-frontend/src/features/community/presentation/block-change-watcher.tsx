@@ -10,7 +10,7 @@ const BLOCK_CHANGED_AT_KEY = "block-changed-at";
 /** 이 웹뷰가 남긴 표시 — 자기 표시로는 다시 읽지 않는다(그 화면은 이미 스스로 맞췄다). */
 const BLOCK_MARKED_HERE_EVENT = "oss:block-marked-here";
 
-function readBlockChangedAt(): number {
+export function readBlockChangedAt(): number {
   try {
     return Number(window.localStorage.getItem(BLOCK_CHANGED_AT_KEY)) || 0;
   } catch {

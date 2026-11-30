@@ -37,7 +37,8 @@ export function CompetitionAlertInboxItem({
           <button
             type="button"
             onClick={onMute}
-            className="-mx-1.5 -my-1.5 rounded-10 px-1.5 py-1.5 text-label-m font-medium text-text-secondary active:bg-surface-container-pressed"
+            // 누르는 자리만 위아래 8씩 보이지 않게 넓혀 44 높이로(보이는 눌림 면은 그대로).
+            className="relative -mx-1.5 -my-1.5 rounded-10 px-1.5 py-1.5 text-label-m font-medium text-text-secondary before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] active:bg-surface-container-pressed"
           >
             이 대회 알림 받지 않기
           </button>

@@ -75,6 +75,18 @@ export async function getHomeFeedPageData(
   ]);
   const currentYear = Number(toKstDateKey(readServerNow()).slice(0, 4));
 
+  // 대회를 잠깐 못 읽었으면(일시 오류) 말없이 전체로 바꾸지 않고 실패 화면(재시도)을 보인다 — 주소엔 대회 번호가 남아 있다.
+  if (competition === "error") {
+    return {
+      categories,
+      filter: requested,
+      competition: null,
+      competitionOptions,
+      currentYear,
+      result: { ok: false, reason: "error", status: 0, code: "", error: "" },
+    };
+  }
+
   if (requested.competitionId !== null && competition === null) {
     return {
       categories,
@@ -99,10 +111,10 @@ export async function getHomeFeedPageData(
   };
 }
 
-/** 대회 이름을 읽는다. 없거나 미공개 · 조회 실패면 null — 호출부가 전체 피드로 연다. */
+/** 대회 이름을 읽는다. 없거나 미공개면 null — 호출부가 전체 피드로 연다. 일시 오류면 "error" — 호출부가 실패 화면을 보인다. */
 async function loadFeedCompetition(
   competitionId: number,
-): Promise<FeedCompetition | null> {
+): Promise<FeedCompetition | null | "error"> {
   try {
     const detail = await createGetCompetitionDetailUseCase(
       await readSessionToken(),
@@ -117,10 +129,10 @@ async function loadFeedCompetition(
       : null;
   } catch (error) {
     console.error(
-      "[community:home-feed] 대회 조회 실패 — 전체 피드로 연다:",
+      "[community:home-feed] 대회 조회 실패 — 실패 화면을 보인다:",
       competitionId,
       error,
     );
-    return null;
+    return "error";
   }
 }
