@@ -64,6 +64,7 @@ export function PostCompetitionCard({
   const interested = interest.isInterested(competition.id);
 
   const [year, month, day] = competition.date.split("-").map(Number);
+  const meta = metaLine(competition);
 
   return (
     <div
@@ -113,9 +114,12 @@ export function PostCompetitionCard({
               currentYear={currentYear}
             />
           ) : null}
-          <span className="min-w-[min(100%,7.5rem)] flex-1 truncate text-[13px] leading-[18px] text-text-secondary">
-            {metaLine(competition)}
-          </span>
+          {/* 장소 · 부문이 비면 그리지 않는다 — 빈 칸이 아랫줄로 내려가 빈 줄을 만들지 않게. */}
+          {meta ? (
+            <span className="min-w-[min(100%,7.5rem)] flex-1 truncate text-[13px] leading-[18px] text-text-secondary">
+              {meta}
+            </span>
+          ) : null}
         </div>
       </div>
       {ended ? null : (
