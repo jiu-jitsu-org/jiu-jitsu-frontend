@@ -15,9 +15,12 @@
  * 상태 우선순위는 Pressed > Active > Default — Tailwind가 variant 유틸리티를 base 뒤에 배치한다.
  */
 
-/** 버튼 공통: 높이 28, 좌우 8, 아이콘↔텍스트 4. radius는 상세 리액션바(10)와 맞춘다. */
+/**
+ * 버튼 공통: 높이 28, 좌우 8, 아이콘↔텍스트 4. radius는 상세 리액션바(10)와 맞춘다.
+ * 누르는 영역만 위아래 8씩 보이지 않게 넓혀 44를 만든다(보이는 크기·간격은 그대로).
+ */
 export const COMMENT_REACTION_BUTTON =
-  "group inline-flex h-7 items-center gap-1 rounded-10 px-2 active:bg-reaction-bar-pressed-bg active:text-reaction-bar-pressed-icon";
+  "group relative inline-flex h-7 items-center gap-1 rounded-10 px-2 before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] active:bg-reaction-bar-pressed-bg active:text-reaction-bar-pressed-icon";
 
 /**
  * 아이콘 기본색 — 버튼에 걸어 아이콘이 currentColor로 상속받게 한다.

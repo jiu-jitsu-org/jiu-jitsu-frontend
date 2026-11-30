@@ -1988,6 +1988,8 @@ function ThumbnailRemoveButton({
       className={cn(
         "absolute inline-flex items-center justify-center rounded-full text-image-delete-icon",
         THUMBNAIL_REMOVE_BG_CLASS,
+        // 보이는 원(24)은 두고 누르는 영역만 사방 10씩 보이지 않게 넓혀 44를 만든다 — 옆 사진(편집)을 잘못 누르지 않게.
+        "before:absolute before:-inset-2.5 before:content-['']",
         // 눌림: 바탕(surface/secondary)이 짝인 pressed로 한 단계 진해진다.
         "motion-safe:transition-colors motion-safe:duration-120 active:bg-surface-secondary-pressed",
       )}

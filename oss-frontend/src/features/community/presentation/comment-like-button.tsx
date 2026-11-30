@@ -148,7 +148,7 @@ export function CommentLikeButton({
   return (
     <button
       type="button"
-      aria-label="좋아요"
+      aria-label={`좋아요 ${count}개`}
       aria-pressed={liked}
       // guard는 누른 순간에 부른다 — 렌더 중에 넘기면 toggle이 쥔 ref를 렌더에서 읽는 것으로 본다(react-hooks/refs).
       onClick={() =>

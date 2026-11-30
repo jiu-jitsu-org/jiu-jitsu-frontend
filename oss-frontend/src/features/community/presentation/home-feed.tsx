@@ -469,7 +469,8 @@ function CategoryTabs({
                 // 하나만 고르는 탭 줄 — 글쓰기 카테고리 칩과 같은 면 칩(테두리 칩은 여러 개 켜는 필터용).
                 tone="tint"
                 onClick={() => onSelect(tab.id)}
-                className="h-auto min-h-8 py-1 whitespace-nowrap"
+                // 누르는 자리만 위아래 6씩 보이지 않게 넓혀 44로(줄 위아래 여백 12 안에 든다).
+                className="relative h-auto min-h-8 py-1 whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
               >
                 {tab.name}
               </Chip>

@@ -92,6 +92,17 @@ export function PostImageViewer({
     container.style.opacity = "1";
   }, []);
 
+  // 열리면 읽어 주는 초점(VoiceOver)을 뷰어로 옮기고, 닫히면 누른 사진으로 돌려준다 —
+  // 안 옮기면 초점이 딤 뒤에 깔린 사진 버튼에 남는다.
+  useEffect(() => {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    containerRef.current?.focus({ preventScroll: true });
+    return () => opener?.focus({ preventScroll: true });
+  }, []);
+
   // 웹 단독(브라우저) 실행에서는 Esc로도 닫히게 한다.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -144,8 +155,9 @@ export function PostImageViewer({
       role="dialog"
       aria-modal="true"
       aria-label="이미지 뷰어"
+      tabIndex={-1}
       className={cn(
-        "fixed inset-0 z-50 opacity-0 transition-opacity duration-350",
+        "fixed inset-0 z-50 opacity-0 outline-none transition-opacity duration-350",
         DIM_CLASS,
       )}
     >
@@ -260,8 +272,7 @@ function ViewerSlide({
         <img
           ref={attachImage}
           src={withRetryParam(image.imageUrl, attempt)}
-          alt=""
-          aria-label={label}
+          alt={label}
           draggable={false}
           onError={() => setFailed(true)}
           className="block h-full w-full select-none object-contain transition-transform duration-200 [-webkit-touch-callout:none]"

@@ -52,7 +52,8 @@ export function PostCategoryLink({
       type="button"
       onClick={open}
       aria-label={`${categoryName} 글 모아 보기`}
-      className="-mx-1.5 -my-1 rounded-md px-1.5 py-1 text-feed-card-header-category-text motion-safe:transition-colors motion-safe:duration-120 active:bg-surface-container-pressed"
+      // relative + before: 보이는 높이(24)는 두고 누르는 영역만 위아래 10씩 더 넓혀 44를 만든다.
+      className="relative -mx-1.5 -my-1 rounded-md px-1.5 py-1 text-feed-card-header-category-text before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] motion-safe:transition-colors motion-safe:duration-120 active:bg-surface-container-pressed"
     >
       {categoryName}
     </button>
