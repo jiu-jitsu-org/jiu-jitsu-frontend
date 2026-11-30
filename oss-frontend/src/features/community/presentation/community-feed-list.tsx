@@ -144,6 +144,7 @@ export function CommunityFeedList({
   const { block: blockMember, dialog: blockDialog } = useBlockMember();
   const {
     items,
+    page: loadedPage,
     isLast,
     status,
     loadMore,
@@ -389,7 +390,8 @@ export function CommunityFeedList({
   const sentinelRef = useInfiniteScroll({
     onReach: loadMore,
     enabled: !isLast && status !== "error",
-    resetKey: items.length,
+    // 받은 글이 모두 이미 있던 글이면 개수가 그대로라, 불러온 페이지도 함께 봐야 다시 감시한다(F1-1).
+    resetKey: `${items.length}:${loadedPage}`,
     rootMargin: FEED_PREFETCH_MARGIN,
   });
 

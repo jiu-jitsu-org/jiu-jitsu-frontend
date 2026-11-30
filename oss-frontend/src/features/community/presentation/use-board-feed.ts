@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   FEED_PAGE_SIZE,
@@ -22,6 +22,7 @@ import { bffFetch } from "@/shared/lib/http/bff-fetch";
  * - 카드를 걷어 내면(숨기기 · 신고 · 삭제 · 차단) 서버 목록도 그만큼 당겨져, 다음 페이지가 경계의 글을 건너뛴다.
  *   걷어 낸 뒤 첫 loadMore는 당겨진 만큼 앞 페이지까지 다시 받아 메운다(#522).
  * - 실패하면 status="error"로 두고 loadMore 재호출(재시도)로 같은 페이지를 다시 시도한다.
+ * - 받은 페이지가 비었으면 끝으로 본다 — 서버가 빈 페이지를 "끝 아님"으로 줘도 같은 자리에서 계속 부르지 않게.
  *
  * listUrl은 목록 출처(BFF 경로)다. 기본은 메인 피드이고, 내 커뮤니티 활동(쓴 글 · 저장)처럼
  * 항목 모양이 같은 다른 목록은 경로만 바꿔 같은 훅을 쓴다. 문자열이라 참조가 안정적이다.
@@ -51,6 +52,8 @@ export function useBoardFeed(
   const reloadSeqRef = useRef(0);
   // 마지막으로 페이지 경계를 맞춘 뒤 걷어 낸 글 — 서버 목록이 이만큼 당겨져 있다(#522). 되돌리면 뺀다.
   const shiftedIdsRef = useRef(new Set<number>());
+  // 통째로 다시 읽기(reloadLoaded)가 실패해 아직 서버와 못 맞춘 상태 — 다시 보이거나 연결이 돌아오면 다시 읽는다.
+  const reloadPendingRef = useRef(false);
 
   // 걷어낸 항목을 원래 위치와 함께 기억한다 — 되돌리기가 복원할 데이터를 목록만 알고 있기 때문.
   // (상세에서 숨긴 경우 상세는 이미 닫혀 있어 게시글 데이터를 들고 있지 않다.)
@@ -99,7 +102,7 @@ export function useBoardFeed(
       for (const id of shifted) shiftedIdsRef.current.delete(id);
       pageRef.current = list.page;
       setPage(list.page);
-      setIsLast(list.isLast);
+      setIsLast(list.isLast || list.items.length === 0);
       setStatus("idle");
       // 이어 받기 기록(GA, #619) — page는 첫 묶음을 1로 센 순번(서버 page는 0부터).
       track("list_load_more", { page: list.page + 1 });
@@ -217,7 +220,8 @@ export function useBoardFeed(
    * 카드의 author.userId는 목록 응답에 없을 수 있어(0) 웹이 직접 골라낼 수 없다. 불러온 페이지 수는 그대로 둔다 —
    * 해제로 글이 늘면 끝의 몇 장은 다음 페이지로 밀려 빠지고(다음 loadMore가 다시 붙인다), 위에서 글이 빠지거나 끼면
    * 보던 카드도 그만큼 밀린다. 메시지는 피드가 가려진 동안 오고 다시 보일 때 한 번 반영되므로 감수한다.
-   * 한 페이지라도 실패하면 손대지 않는다 — 일부만 바꾸면 페이지 사이 글이 빠지거나 겹친다.
+   * 한 페이지라도 실패하면 손대지 않는다 — 일부만 바꾸면 페이지 사이 글이 빠지거나 겹친다. 대신 "아직 못 맞춤"으로 남겨
+   * 다음에 화면이 다시 보이거나 연결이 돌아올 때 다시 읽는다(아래 effect).
    * 더 새 다시 읽기가 시작됐으면 이 결과는 버리고, 다시 읽는 사이 다음 페이지가 붙었으면 늘어난 범위로 다시 읽는다
    * (붙은 페이지는 차단 전 기준일 수 있고, 지금 결과로 바꾸면 그 페이지가 빠진다).
    */
@@ -232,7 +236,10 @@ export function useBoardFeed(
       );
       if (seq !== reloadSeqRef.current) return;
       if (pageRef.current !== lastPage) continue;
-      if (lists.some((list) => list === null)) return;
+      if (lists.some((list) => list === null)) {
+        reloadPendingRef.current = true;
+        return;
+      }
 
       const loaded = lists as PostList[];
       // 페이지 경계에서 같은 글이 두 번 올 수 있어 먼저 온 쪽만 남긴다.
@@ -245,12 +252,31 @@ export function useBoardFeed(
       setIsLast(loaded[loaded.length - 1].isLast);
       // 서버 기준으로 통째로 바꿨으니 페이지 경계도 맞춰졌다.
       shiftedIdsRef.current.clear();
+      reloadPendingRef.current = false;
       return;
     }
   }, [listUrl]);
 
+  // 못 맞춘 다시 읽기는 화면이 다시 보이거나 연결이 돌아올 때 다시 시도한다 — 차단한 회원 글이 새로고침 전까지 남지 않게.
+  const retryPendingReload = useEffectEvent(() => {
+    if (reloadPendingRef.current) void reloadLoaded();
+  });
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") retryPendingReload();
+    };
+    const handleOnline = () => retryPendingReload();
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
+
   return {
     items,
+    page,
     isLast,
     status,
     loadMore,
