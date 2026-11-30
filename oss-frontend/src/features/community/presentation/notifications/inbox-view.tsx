@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   INBOX_RETENTION_DAYS,
@@ -68,6 +68,9 @@ export function InboxView({
   );
 }
 
+/** 상세를 연 뒤 같은 누름을 버리는 시간(ms). */
+const OPEN_AGAIN_GUARD_MS = 1000;
+
 function InboxList({
   initialNotifications,
 }: {
@@ -77,6 +80,9 @@ function InboxList({
   const alerts = useCompetitionAlerts();
   const openCompetitionDetail = useOpenCompetitionDetail("notification");
   const [markAllPending, setMarkAllPending] = useState(false);
+  // 상세를 막 연 참인지 — 빠르게 두 번 누르면 같은 상세가 두 겹 열려 뒤로가기를 두 번 해야 했다(F5-1).
+  // 같은 알림만 막는다 — 열자마자 돌아와 다른 알림을 누르는 것은 막지 않는다.
+  const openingRef = useRef<number | null>(null);
   const openPostDetail = useOpenPostDetail("notification");
   const openBalanceDetail = useOpenBalanceDetail("notification");
   const toast = useToast();
@@ -156,6 +162,13 @@ function InboxList({
       toast.show(inboxGoneMessage(gone), { tone: "info" });
       return;
     }
+    // 여는 중에 한 번 더 누른 것은 버린다 — 상세가 덮을 때까지 1초쯤 걸린다.
+    if (openingRef.current === notification.id) return;
+    const openingId = notification.id;
+    openingRef.current = openingId;
+    window.setTimeout(() => {
+      if (openingRef.current === openingId) openingRef.current = null;
+    }, OPEN_AGAIN_GUARD_MS);
     // 댓글 알림이면 그 댓글 번호를 같이 넘겨 상세가 맨 위에 먼저 보여 준다(#596).
     if (target.kind === "post") {
       openPostDetail(target.postId, notification.commentId, detail);

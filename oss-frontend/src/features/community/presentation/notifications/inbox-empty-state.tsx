@@ -1,3 +1,7 @@
+"use client";
+
+import { useAuth } from "@/features/auth/presentation/auth-provider";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { BellIcon } from "@/shared/ui/icons";
 
 /**
@@ -24,5 +28,26 @@ export function InboxEmptyState() {
         여기에서 알려드릴게요
       </p>
     </div>
+  );
+}
+
+/**
+ * 비로그인 알림함 — 안내 한 줄 + '로그인'. 누를 것이 없으면 뒤로가기 말고는 할 일이 없는 막다른 화면이다.
+ *
+ * 로그인은 다른 곳과 같은 길(promptLogin)이다 — 앱은 로그인 안내 알럿, 외부 브라우저는 '앱에서 계속하기' 창.
+ * 로그인하면 화면을 서버에서 다시 그린다(inbox-screen의 RefreshOnLogin).
+ */
+export function InboxGuestState() {
+  const { promptLogin } = useAuth();
+
+  return (
+    <EmptyState
+      title="로그인 후 이용할 수 있어요"
+      action={{
+        label: "로그인",
+        onClick: () => promptLogin({ reason: "alert" }),
+      }}
+      className="pt-[35vh]"
+    />
   );
 }

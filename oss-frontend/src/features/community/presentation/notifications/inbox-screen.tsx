@@ -6,9 +6,9 @@ import {
   getInboxPageData,
   type InboxPageDataResult,
 } from "@/features/community/application/get-inbox-page-data";
-import { EmptyState } from "@/shared/ui/empty-state";
 import { FeedErrorState } from "@/features/community/presentation/feed-error-state";
 import { InboxAppBar } from "@/features/community/presentation/notifications/inbox-app-bar";
+import { InboxGuestState } from "@/features/community/presentation/notifications/inbox-empty-state";
 import { InboxSkeletonRows } from "@/features/community/presentation/notifications/inbox-skeleton";
 import { InboxView } from "@/features/community/presentation/notifications/inbox-view";
 import { SubviewScrollShell } from "@/features/community/presentation/subview-scroll-shell";
@@ -58,7 +58,7 @@ function renderContent(result: InboxPageDataResult): ReactNode {
       <>
         <InboxAppBar canMarkAllRead={false} />
         <RefreshOnLogin />
-        <EmptyState title="로그인 후 이용할 수 있어요" className="pt-[35vh]" />
+        <InboxGuestState />
       </>
     );
   }
