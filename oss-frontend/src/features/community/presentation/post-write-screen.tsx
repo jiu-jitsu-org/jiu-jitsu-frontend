@@ -1317,10 +1317,12 @@ export function PostWriteScreen({
       }
       // 수정하는 사이 글이 지워졌으면(C0002 / 404 — 수정 화면 진입과 같은 기준) 다시 해도 안 된다 —
       // 없는 글 안내를 남기고 닫는다. 목록 · 상세는 돌아가 이 글을 다시 읽어 걷어낸다.
+      // 404는 글 수정 요청에서 온 것만 — 사진 올리기 단계의 404로 쓰던 글을 잃고 닫히지 않게.
       if (
         edit &&
         error instanceof WriteRequestError &&
-        (error.status === 404 || error.code === ApiErrorCode.BOARD_NOT_FOUND)
+        (error.code === ApiErrorCode.BOARD_NOT_FOUND ||
+          (error.status === 404 && error.message === "update-post failed"))
       ) {
         markPostDirty(edit.postId);
         enqueuePendingToast(SUBMIT_TOAST.editGone, {
