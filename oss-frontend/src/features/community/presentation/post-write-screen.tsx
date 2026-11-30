@@ -27,9 +27,9 @@ import {
   closeNativeSubview,
   isNativeBridgeAvailable,
   notifyContentCreated,
-  requestNativeLogin,
   useNativeLeaveGuard,
 } from "@/shared/lib/native-bridge";
+import { useAuth } from "@/features/auth/presentation/auth-provider";
 import { enqueuePendingToast, useToast } from "@/shared/ui";
 import { Chip } from "@/shared/ui/chip";
 import { IconButton } from "@/shared/ui/icon-button";
@@ -194,6 +194,8 @@ const SUBMIT_TOAST = {
   editFailed: "수정하지 못했어요. 잠시 후 다시 시도해주세요",
   createDone: "게시글을 등록했어요",
   createFailed: "등록하지 못했어요. 잠시 후 다시 시도해주세요",
+  /** 수정하는 사이 글이 지워졌을 때 — 상세 · 수정 화면 진입의 없는 글 안내(PostDetailGone)와 같은 문구. */
+  editGone: "삭제된 게시글이에요",
   /** 첨부 이미지가 서버에서 만료(C0000)돼 썸네일을 ↻로 되돌렸을 때(#147). FIXME: 기획 문구 확정 전 임시 문구. */
   createImageExpired: "사진을 다시 올려주세요",
   /** 사진이 올라가는 중에 등록을 눌렀을 때(#390) — 다 올라가면 이어서 등록한다. */
@@ -329,6 +331,8 @@ export function PostWriteScreen({
   // 칩 줄 흔들기 횟수 — 누를 때마다 애니메이션 이름을 번갈아 걸어 처음부터 다시 흔든다(0 = 아직 안 흔듦).
   const [categoryNudge, setCategoryNudge] = useState(0);
   const { confirm, dialog } = useNativeDialog();
+  // 401 로그인 안내 — 앱은 로그인 알럿, 브라우저(주소로 바로 들어온 게스트)는 '앱에서 계속할 수 있어요' 창.
+  const { promptLogin } = useAuth();
   // 카테고리: 작성은 미선택(null)으로 시작 → 사용자가 칩에서 고르기 전엔 등록 불가. 수정은 기존 값.
   // 새 글에 미리 고른 대회가 있으면(대회 이야기의 "첫 글 남기기", #433) '대회' 카테고리로 시작한다 — 사용자는 바꿀 수 있다.
   const prefillCategoryId =
@@ -349,7 +353,10 @@ export function PostWriteScreen({
   // 움직임은 FLIP — 누르기 직전 화면 자리를 재 두고(before), 배치를 한 번에 바꾼 뒤(useLayoutEffect) 옛 자리에서
   // 새 자리로 transform만 움직인다. 사라지는 것(접을 땐 다른 칩, 펼칠 땐 대회 칸)은 옅어지는 동안만
   // 제자리에 띄워(absolute) 두었다가 뺀다 — 줄 배치에 끼지 않아 남는 칩을 밀지 않는다.
-  const categoryCollapsed = categoryId !== null;
+  // 고른 카테고리가 지금 목록에 없으면(개편 전 카테고리로 쓴 글) 접지 않는다 — 접으면 칩이 전부 숨어 바꿀 수 없다.
+  const categoryCollapsed =
+    categoryId !== null &&
+    categories.some((category) => category.id === categoryId);
   const categoryRowRef = useRef<HTMLDivElement>(null);
   const categoryGroupRef = useRef<HTMLDivElement>(null);
   const [foldExit, setFoldExit] = useState<"chips" | "picker" | null>(null);
@@ -594,6 +601,8 @@ export function PostWriteScreen({
   } = useImageAttachments();
   // 사진 버튼 → 우리 선택창(앨범에서 선택 / 촬영하기, #250). 시스템 메뉴 대신 이 시트가 뜬다.
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  // 대회 고르기 시트 — 뒤로가기가 사진 추가 창처럼 시트부터 닫게 여기서 쥔다.
+  const [competitionSheetOpen, setCompetitionSheetOpen] = useState(false);
   // 편집(크롭) 중인 첨부의 localId. 썸네일 탭으로만 열린다(자동 진입 없음 — 정책).
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing =
@@ -610,6 +619,10 @@ export function PostWriteScreen({
     : attachments.map((image) => image.localId);
   const thumbnailPop = usePopInKeys(thumbnailKeys);
   const thumbnailLeave = useLeavingKeys<string>();
+  // 수정: ✕를 누른 사진은 사라지는 움직임(약 0.5초)이 끝나기 전에도 지운 것으로 친다 — 저장 · 바뀜 판정은 이 목록으로.
+  const keptExistingImages = existingImages.filter(
+    (image) => !thumbnailLeave.isLeaving(String(image.id)),
+  );
 
   // 작성: 한 글자라도 적었거나 카테고리/이미지를 골랐으면 "작성 중" → 닫기 시 이탈 가드를 띄운다.
   //   미리 고른 카테고리·대회(#433)로 열린 채 아무것도 안 했으면 작성 중이 아니다.
@@ -620,7 +633,7 @@ export function PostWriteScreen({
       body !== edit.initial.body ||
       tags.join("\u0000") !== edit.initial.tags.join("\u0000") ||
       tagInput.length > 0 ||
-      existingImages.map((image) => image.id).join(",") !==
+      keptExistingImages.map((image) => image.id).join(",") !==
         edit.initial.images.map((image) => image.id).join(",") ||
       linkedCompetitionId !== initialLinkedCompetitionId
     : categoryId !== initialCategoryId ||
@@ -997,8 +1010,15 @@ export function PostWriteScreen({
    * 이탈 가드에서 "계속 작성"을 고르면 CLOSE_SUBVIEW를 보내지 않아 화면이 유지된다.
    */
   function handleBack() {
+    // 등록 · 수정 중에는 뒤로가기를 받지 않는다 — "나가기"를 골라도 글은 이미 올라가고 있어, 취소한 줄 알지만
+    // 글은 올라가고 붙일 사진만 지워진다. 끝나면 성공은 화면을 떠나고 실패는 잠금이 풀린다.
+    if (submittingRef.current) return;
     if (photoSheetOpen) {
       setPhotoSheetOpen(false);
+      return;
+    }
+    if (competitionSheetOpen) {
+      setCompetitionSheetOpen(false);
       return;
     }
     if (editingId !== null) {
@@ -1015,9 +1035,24 @@ export function PostWriteScreen({
   // 스와이프 백(#263): 쓰던 내용이 있거나 화면 안 시트·편집·상세가 떠 있으면 네이티브가 바로 닫지 않고
   // BACK_PRESSED로 넘긴다 → 앱바 뒤로가기와 같은 handleBack. 아무것도 없으면 스와이프로 바로 닫힌다.
   useNativeLeaveGuard(
-    isDirty || photoSheetOpen || editingId !== null || viewerImageId !== null,
+    isDirty ||
+      submitting ||
+      photoSheetOpen ||
+      competitionSheetOpen ||
+      editingId !== null ||
+      viewerImageId !== null,
     handleBack,
   );
+
+  // 브라우저(앱 밖)에서 쓰는 중 창을 닫거나 새로고침하면 브라우저 기본 확인을 띄운다. 앱은 위 가드가 맡는다.
+  useEffect(() => {
+    if (!isDirty || isNativeBridgeAvailable()) return;
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [isDirty]);
 
   /**
    * 사진 버튼: 3장이 차 있으면 토스트만(ensureRoom), 아니면 선택창을 띄운다.
@@ -1189,7 +1224,7 @@ export function PostWriteScreen({
           title: title.trim(),
           // 다 지웠으면 ""를 보내 내용을 지운다(#589, backend#264 — 전에는 무시됐다).
           body: body.trim(),
-          imageFileIdList: existingImages.map((image) => image.id),
+          imageFileIdList: keptExistingImages.map((image) => image.id),
           tags: finalTags,
           // 서버는 보낸 값으로 바꾸고 생략·null이면 연결을 푼다 — 늘 다시 보낸다(#417).
           competitionId: submittedCompetitionId,
@@ -1261,9 +1296,9 @@ export function PostWriteScreen({
       submittingRef.current = false;
       setSubmitting(false);
       console.error("[post-write] 게시글 저장 실패:", error);
-      // 인증 만료(401)면 네이티브 로그인 유도, 그 외(생성/수정 실패)는 재시도 안내.
+      // 인증 만료(401)면 로그인 유도(브라우저는 앱 안내 창), 그 외(생성/수정 실패)는 재시도 안내.
       if (error instanceof WriteRequestError && error.status === 401) {
-        requestNativeLogin("write");
+        promptLogin({ reason: "write" });
         return;
       }
       // 작성 화면을 서버 TEMP 정리 주기보다 오래 켜 둬 첨부 id가 지워졌으면(C0000) 썸네일을 ↻로 되돌려
@@ -1278,6 +1313,24 @@ export function PostWriteScreen({
           tone: "error",
           error: { type: "upload", code: error.code, field: "photo" },
         });
+        return;
+      }
+      // 수정하는 사이 글이 지워졌으면(C0002 / 404 — 수정 화면 진입과 같은 기준) 다시 해도 안 된다 —
+      // 없는 글 안내를 남기고 닫는다. 목록 · 상세는 돌아가 이 글을 다시 읽어 걷어낸다.
+      if (
+        edit &&
+        error instanceof WriteRequestError &&
+        (error.status === 404 || error.code === ApiErrorCode.BOARD_NOT_FOUND)
+      ) {
+        markPostDirty(edit.postId);
+        enqueuePendingToast(SUBMIT_TOAST.editGone, {
+          tone: "info",
+          // 상세 ⋮에서 연 수정이면 돌아간 상세가 다시 읽어(없는 글) 스스로 닫히게 한다.
+          ...(edit.returnToDetail
+            ? { action: { type: POST_EDITED_ACTION, postId: edit.postId } }
+            : {}),
+        });
+        closeScreen();
         return;
       }
       // 금칙어 거절(#504)은 다시 시도해도 같으니 재시도 안내 대신 표현을 고치라고 알린다. 수정도 같은 코드가 오면 같다.
@@ -1463,6 +1516,8 @@ export function PostWriteScreen({
                 value={competitionId}
                 onChange={changeCompetition}
                 currentYear={competitionPicker.currentYear}
+                open={competitionSheetOpen}
+                onOpenChange={setCompetitionSheetOpen}
               />
             </div>
           ) : null}
