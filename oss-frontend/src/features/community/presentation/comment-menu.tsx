@@ -101,7 +101,7 @@ export function CommentMenu({
   async function handleDelete() {
     const confirmed = await confirm({
       title: "댓글 삭제",
-      message: "삭제한 댓글은 복구할 수 없어요.",
+      // "복구할 수 없어요"는 빼 둔다 — 삭제 뒤 토스트의 [되돌리기]로 복구되니 서로 반대되는 말이 된다(QA F3-9).
       confirmText: "삭제",
       destructive: true,
     });
