@@ -136,7 +136,13 @@ export function useReportFlow() {
           reason: outcome.value,
           ...(detail ? { detail } : {}),
         }),
-      });
+        // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이).
+      }).catch(() => null);
+
+      if (!response) {
+        toast.show(`${noun}을 신고하지 못했어요`, { tone: "error" });
+        return false;
+      }
 
       if (!response.ok) {
         if (response.status === 401) {

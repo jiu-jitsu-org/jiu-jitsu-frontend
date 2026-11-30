@@ -115,17 +115,18 @@ export function CommentMenu({
       return;
     }
 
+    // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이).
     const response = await bffFetch(`/api/community/comments/${commentId}`, {
       method: "DELETE",
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
-      if (response.status === 401) {
+    if (!response?.ok) {
+      if (response?.status === 401) {
         requestNativeLogin("session_expired");
       }
       toast.show("댓글을 삭제하지 못했어요", {
         tone: "error",
-        error: { status: response.status },
+        error: { status: response?.status },
       });
       return;
     }
@@ -150,7 +151,12 @@ export function CommentMenu({
     const response = await bffFetch(
       `/api/community/comments/${commentId}/restore`,
       { method: "PUT" },
-    );
+    ).catch(() => null);
+
+    if (!response) {
+      toast.show("댓글을 복구하지 못했어요", { tone: "error" });
+      return;
+    }
 
     if (!response.ok) {
       if (response.status === 401) {
