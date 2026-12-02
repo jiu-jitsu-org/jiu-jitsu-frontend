@@ -203,7 +203,7 @@ export function CompetitionPicker({
         <SearchField
           value={query}
           onValueChange={setQuery}
-          onEscape={close}
+          // Esc는 시트(BottomSheetFrame)가 받아 닫는다 — 여기서도 닫으면 한 번에 두 번 닫힌다.
           placeholder="대회 이름으로 찾기"
           aria-label="대회 이름으로 찾기"
           className="mt-1"

@@ -1420,6 +1420,7 @@ export function PostWriteScreen({
         className="items-start px-4"
         style={{ height: APP_BAR_HEIGHT }}
       >
+        {/* 누르는 자리만 사방 4씩 넓혀 44를 만든다(보이는 36은 그대로). */}
         {hydrated ? (
           <IconButton
             variant="neutral"
@@ -1427,6 +1428,7 @@ export function PostWriteScreen({
             onClick={handleBack}
             aria-label="뒤로 가기"
             style={{ marginTop: APP_BAR_BUTTON_TOP }}
+            className="relative before:absolute before:-inset-1 before:content-['']"
           >
             <BackArrowIcon size={24} />
           </IconButton>
@@ -1457,7 +1459,7 @@ export function PostWriteScreen({
             marginTop: APP_BAR_BUTTON_TOP,
           }}
           className={cn(
-            "ml-auto inline-flex items-center justify-center rounded-10 transition-colors",
+            "relative ml-auto inline-flex items-center justify-center rounded-10 transition-colors before:absolute before:-inset-1 before:content-['']",
             // 작성은 늘 브랜드 채움(#397) — 비활성처럼 보이면 "왜 안 눌리지"가 되므로 눌리게 두고, 빠진 항목은 탭 시 안내.
             // 수정은 바꾼 게 없을 때만 비활성 채움(저장할 것이 없다는 뜻).
             looksDisabled
@@ -1840,7 +1842,7 @@ export function PostWriteScreen({
                               ) : (
                                 <LoadingIcon
                                   size={THUMBNAIL_STATUS_SIZE}
-                                  className="animate-spin"
+                                  className="motion-safe:animate-spin motion-reduce:animate-pulse"
                                 />
                               )}
                             </span>
@@ -1960,7 +1962,7 @@ export function PostWriteScreen({
           aria-live="polite"
           aria-label="게시글 등록 중"
         >
-          <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-interactive-primary-pressed border-t-transparent" />
+          <span className="h-8 w-8 rounded-full motion-safe:animate-spin motion-reduce:animate-pulse border-[3px] border-interactive-primary-pressed border-t-transparent" />
         </div>
       ) : null}
 

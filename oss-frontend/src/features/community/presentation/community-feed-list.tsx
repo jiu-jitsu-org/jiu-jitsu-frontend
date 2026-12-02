@@ -54,6 +54,7 @@ import { isNativeBridgeAvailable } from "@/shared/lib/native-bridge";
 import { cn } from "@/shared/lib/cn";
 import { IconButton } from "@/shared/ui/icon-button";
 import { RetryIcon } from "@/shared/ui/icons";
+import { Spinner } from "@/shared/ui/spinner";
 import { TAB_BAR_CLEARANCE } from "@/shared/ui/tab-bar-clearance";
 import {
   type PendingToastAction,
@@ -600,7 +601,7 @@ function FeedCardItem({
       categoryName={post.categoryName}
       title={post.title}
       body={post.body}
-      images={post.images.map((image) => ({ url: image.imageUrl, alt: "" }))}
+      images={post.images.map((image) => ({ url: image.imageUrl }))}
       counts={{
         comments: post.counts.comments,
         likes,
@@ -667,11 +668,7 @@ export function FeedLoadingMore({
 }) {
   return (
     <div className="flex h-[69px] items-center justify-center px-4 motion-safe:animate-fade-in">
-      <span
-        className="size-5 animate-spin rounded-full border-2 border-feed-card-header-avatar-bg border-t-transparent"
-        role="status"
-        aria-label={label}
-      />
+      <Spinner label={label} className="size-5" />
     </div>
   );
 }

@@ -103,14 +103,32 @@ export function PostImageViewer({
     return () => opener?.focus({ preventScroll: true });
   }, []);
 
-  // 웹 단독(브라우저) 실행에서는 Esc로도 닫히게 한다.
+  // 웹 단독(브라우저) 실행에서는 Esc로도 닫히고, ←/→로 한 장씩 넘긴다.
+  // 확대한 동안은 넘기지 않는다 — 스와이프처럼 축소해야 다음 장으로 간다.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") requestClose();
+      if (event.key === "Escape") {
+        requestClose();
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const scroller = scrollerRef.current;
+      if (!scroller || zoomed) return;
+      const next = currentRef.current + (event.key === "ArrowRight" ? 1 : -1);
+      if (next < 0 || next >= images.length) return;
+      event.preventDefault();
+      // 동작 줄이기면 미끄러지지 않고 바로 넘어간다.
+      const smooth = window.matchMedia(
+        "(prefers-reduced-motion: no-preference)",
+      ).matches;
+      scroller.scrollTo({
+        left: scroller.clientWidth * next,
+        behavior: smooth ? "smooth" : "auto",
+      });
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [requestClose]);
+  }, [requestClose, zoomed, images.length]);
 
   useImageViewerGestures({
     scrollerRef,
