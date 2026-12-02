@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
@@ -8,6 +7,7 @@ import {
   COMMENT_REACTION_BUTTON,
   COMMENT_REACTION_ICON,
 } from "@/features/community/presentation/comment-reaction-styles";
+import { requestCommentRefresh } from "@/features/community/presentation/comment-refresh";
 import { track } from "@/shared/lib/analytics";
 import { cn } from "@/shared/lib/cn";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
@@ -31,13 +31,15 @@ import { MoreVerticalIcon } from "@/shared/ui/icons";
  * - 자신의 댓글: 삭제
  * - 타인의 댓글: 차단 / 신고
  *
- * 삭제: 확인 알럿 → BFF DELETE /api/community/comments/{id} → 성공 시 router.refresh()로 목록 갱신.
+ * 목록 갱신은 모두 requestCommentRefresh — 댓글 목록이 BFF로 다시 받는다(망 오류에도 문서 전체를 다시 불러오지 않게).
+ *
+ * 삭제: 확인 알럿 → BFF DELETE /api/community/comments/{id} → 성공 시 목록 갱신.
  *   401이면 네이티브 로그인 유도. 데모(예시) 모드는 네트워크 없이 토스트만.
  * 신고: useReportFlow에 위임한다(사유 시트 → POST /reports, 완료 토스트에 [차단] #550) — 게시글 ⋮와 같은 훅이라
- *   진입 지점에 따라 신고 경험이 갈리지 않는다. 성공 시 router.refresh() → 서버가 isReported로
+ *   진입 지점에 따라 신고 경험이 갈리지 않는다. 성공 시 목록 갱신 → 서버가 isReported로
  *   내려주면 본문이 "신고된 댓글입니다." placeholder로 바뀐다(#48). 댓글은 게시글과 달리 제거하지
  *   않는다 — 자리를 없애면 아래 대댓글이 부모를 잃어 스레드가 끊기기 때문.
- * 차단: useBlockMember(확인 알럿 → BFF POST /api/community/users/{authorId}/block → 응답 blocked가 true면 router.refresh().
+ * 차단: useBlockMember(확인 알럿 → BFF POST /api/community/users/{authorId}/block → 응답 blocked가 true면 목록 갱신.
  *   대상이 댓글 1건이 아니라 작성자 회원이라 commentId가 아닌 authorId를 넘긴다 — 그 회원의
  *   게시글은 목록에서 빠지고 댓글은 placeholder로 바뀐다(#53).
  * 작성자 id/댓글 id는 웹이 들고 있다가 API에 직접 넘긴다(브릿지로 보내지 않음).
@@ -80,7 +82,6 @@ export function CommentMenu({
   /** 글쓴이가 단 댓글인가 — 글쓴이를 차단하면 이 글도 볼 수 없어 다시 읽지 않고 닫는다. */
   isPostAuthor?: boolean;
 }) {
-  const router = useRouter();
   const demo = useIsDemoMode();
   const { confirm, dialog } = useNativeDialog();
   const { report, dialog: reportDialog } = useReportFlow();
@@ -140,8 +141,8 @@ export function CommentMenu({
       tone: "success",
       action: { label: "되돌리기", onAction: () => void handleRestore() },
     });
-    // 서버 렌더 목록 재요청 — 삭제된 댓글이 "삭제한 댓글입니다." 자리 표시로 바뀐다.
-    router.refresh();
+    // 목록 다시 받기 — 삭제된 댓글이 "삭제한 댓글입니다." 자리 표시로 바뀐다.
+    requestCommentRefresh();
   }
 
   /**
@@ -182,8 +183,8 @@ export function CommentMenu({
 
     track("comment_delete", { action: "undo", is_reply: isReply });
     toast.show("댓글을 복구했어요", { tone: "success" });
-    // 서버 렌더 목록 재요청 — 복구된 댓글이 다시 본문으로 돌아온다.
-    router.refresh();
+    // 목록 다시 받기 — 복구된 댓글이 다시 본문으로 돌아온다.
+    requestCommentRefresh();
   }
 
   /** 차단: 확인 알럿 → POST → 성공 시 목록 갱신(useBlockMember). */
@@ -196,7 +197,8 @@ export function CommentMenu({
   }
 
   /**
-   * 차단 뒤 — 서버 렌더 목록 재요청으로 차단된 회원의 댓글은 placeholder로, 게시글은 목록에서 빠진다.
+   * 차단 뒤 — 목록 다시 받기로 차단된 회원의 댓글은 placeholder로 바뀌고, 받기에 성공하면 목록이 서버 렌더도
+   * 돌려 글 전체(아래 다른 글 등)를 맞춘다.
    * 글쓴이를 차단했으면 이 글도 열 수 없어 다시 읽으면 없는 글 안내("삭제된 게시글이에요")가 뜬다 — 지운 것처럼
    * 읽히므로 다시 읽지 않고 차단 완료 문구만 목록에 넘기고 닫는다(닫히는 화면의 토스트는 웹뷰와 함께 사라진다).
    */
@@ -206,7 +208,7 @@ export function CommentMenu({
       closeDetail();
       return;
     }
-    router.refresh();
+    requestCommentRefresh();
   }
 
   /**
@@ -224,7 +226,7 @@ export function CommentMenu({
       },
     );
     // 예시(데모)는 네트워크 없이 안내만 하므로 서버 재조회도 하지 않는다.
-    if (reported && !demo) router.refresh();
+    if (reported && !demo) requestCommentRefresh();
   }
 
   const items = isOwner

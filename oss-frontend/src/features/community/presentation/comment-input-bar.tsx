@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -22,6 +21,7 @@ import {
   mentionPrefix,
   swapMention,
 } from "@/features/community/presentation/comment-mention";
+import { requestCommentRefresh } from "@/features/community/presentation/comment-refresh";
 import { useCommentReply } from "@/features/community/presentation/comment-reply-context";
 import { useLoginGuard } from "@/features/community/presentation/use-login-guard";
 import {
@@ -49,8 +49,8 @@ export const COMMENT_INPUT_ELEMENT_ID = "community-comment-input";
 /**
  * 하단 댓글 입력 바 (클라이언트 leaf).
  *
- * 제출 시 BFF로 POST하고, 응답의 댓글을 목록에 바로 넣은 뒤(#486) router.refresh()로 서버 렌더
- * 댓글 목록을 뒤에서 다시 가져온다. 401이면 네이티브 로그인 유도.
+ * 제출 시 BFF로 POST하고, 응답의 댓글을 목록에 바로 넣은 뒤(#486) 댓글 목록에 다시 읽으라고 알린다
+ * (requestCommentRefresh — 망 오류에도 문서 전체를 다시 불러오지 않는다). 401이면 네이티브 로그인 유도.
  *
  * 답글 모드: 댓글의 답글 버튼이 대상을 지정하면 입력창 위에 "○○님에게 답글" 칩이 뜨고,
  * 전송 시 parentId가 함께 나간다(대댓글에서 연 답글이면 누른 대댓글 id도 mentionCommentId로, #473).
@@ -75,7 +75,6 @@ export function CommentInputBar({
   /** 내 글에 다는 댓글인가(밸런스 게임은 운영 글이라 false). */
   isOwnPost: boolean;
 }) {
-  const router = useRouter();
   const demo = useIsDemoMode();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [value, setValue] = useState("");
@@ -297,8 +296,9 @@ export function CommentInputBar({
       }
       // 답글도 최상위 댓글도 대상 해제만 한다.
       cancelReply();
-      // 서버 렌더 목록 재요청 — 뒤에서 돌아 댓글 수·정렬을 맞추고, 같은 id는 서버 것으로 바뀐다.
-      router.refresh();
+      // 댓글 목록 다시 받기 — 뒤에서 돌아 정렬을 맞추고 같은 id는 서버 것으로 바뀐다. 받기에 성공하면
+      // 목록이 서버 렌더도 돌려 댓글 수를 맞춘다.
+      requestCommentRefresh();
       // 벨트가 없는 회원이면 벨트를 묻는다(#275). 노출 규칙은 Provider가 본다.
       requestBeltPrompt("comment_create");
     } finally {

@@ -28,7 +28,7 @@ const BUTTON_LABEL = {
 type RepliesState = {
   /** 이 상태가 어떤 정렬·로그인 위에 쌓인 것인지 — 달라지면 통째로 버린다. */
   resetKey: string;
-  /** 이 상태가 마지막으로 본 서버 미리보기. 바뀌면 서버 렌더가 다시 돈 것이다(답글 등록·삭제 등). */
+  /** 이 상태가 마지막으로 본 서버 미리보기. 바뀌면 서버 렌더가 다시 돌았거나 목록이 첫 페이지를 다시 받은 것이다(답글 등록·삭제 등). */
   preview: Comment[];
   /** 「더보기」로 이어 받은 페이지들(page 0부터 순서대로). */
   pages: Comment[][];
@@ -124,7 +124,7 @@ async function fetchReplyPage(
  * - 최신순: 마지막 3개가 오고, 「이전 대댓글 더보기」는 위에 붙어 앞의 답글을 위로 펼친다.
  *   그래서 방금 단 답글은 묶음 맨 아래, 입력창에 가장 가까운 자리에 바로 보인다.
  *
- * 펼쳐 둔 채 서버 렌더가 다시 돌면(답글 등록·삭제·신고·차단) 이어 받은 페이지를 버리지 않고
+ * 펼쳐 둔 채 미리보기가 새로 오면(답글 등록·삭제·신고·차단 뒤 목록 다시 받기 · 서버 렌더) 이어 받은 페이지를 버리지 않고
  * 같은 범위를 다시 받아 바꿔 끼운다(댓글 목록과 같은 방식). 다시 받는 동안은 옛 줄이 그대로 보인다.
  * 정렬·로그인이 바뀔 때만 접는다.
  *
@@ -162,7 +162,7 @@ export function CommentReplies({
 
   // 이번 렌더에서 유효한 상태(렌더 중 setState — prop 변경 시 상태 조정 패턴, CommentList와 같다).
   // - 정렬·로그인이 바뀌었으면 통째로 새로 시작한다.
-  // - 미리보기만 바뀌었으면(서버 렌더 재실행) 펼친 건 두고, 옛 미리보기를 붙들어 둔 채 다시 받기를 건다.
+  // - 미리보기만 바뀌었으면(목록 다시 받기 · 서버 렌더 재실행) 펼친 건 두고, 옛 미리보기를 붙들어 둔 채 다시 받기를 건다.
   let current = state;
   if (current.resetKey !== resetKey) {
     current = initialState(resetKey, replies);
@@ -215,7 +215,7 @@ export function CommentReplies({
   // 최신순은 앞의(오래된) 답글이 남아 있으므로 버튼이 위로 간다.
   const loadsEarlier = sort === "latest";
 
-  // 서버 렌더가 다시 돌면 이어 받은 범위(page 0..n-1)를 다시 받아 바꿔 끼운다.
+  // 미리보기가 새로 오면 이어 받은 범위(page 0..n-1)를 다시 받아 바꿔 끼운다.
   // 최신 상태는 ref로 본다 — 이 effect는 generation이 바뀔 때만 돌아야 해서 상태를 deps에 넣지 않는다.
   const latestRef = useRef({ current, parentId, sort, postAuthorId });
   useEffect(() => {
