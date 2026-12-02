@@ -42,7 +42,7 @@ export function markBlockChanged(): void {
  * 그 회원의 글·댓글이 보인다. 사용자가 거기서 다시 차단을 누르면 토글이라 풀리기 쉽다.
  *
  * 앱이 USER_BLOCK_CHANGED를 보내면 차단을 그리는 화면에 알리고(useOnBlockChange), 화면이 각자 다시 읽는다 —
- * 피드는 불러온 페이지를 다시 읽고(reloadLoaded), 상세는 댓글 목록이 서버 렌더를 다시 돌린다(router.refresh).
+ * 피드는 불러온 페이지를 다시 읽고(reloadLoaded), 상세는 댓글 목록이 BFF로 다시 받고 서버 렌더를 Server Action(useRefreshDetail)으로 다시 돌린다(받기가 실패해도 서버 렌더는 돌린다).
  * 여기서 일괄로 router.refresh하지 않는 이유: 홈은 서버 렌더가 실패하면 쌓아 둔 피드 대신 오류 화면을 그리는데,
  * 피드의 차단 반영은 reloadLoaded가 이미 맡고 있어 홈을 다시 그릴 이유가 없다. 차단과 무관한 화면도 다시 그리지 않는다.
  * 차단 필터는 서버가 하므로(목록에서 빼고 댓글은 자리 표시) 웹은 다시 읽기만 한다. payload(누구를 · 차단/해제)는

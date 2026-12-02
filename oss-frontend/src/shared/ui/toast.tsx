@@ -29,7 +29,11 @@ import { cn } from "@/shared/lib/cn";
  * - warning 주의    한도에 닿았거나 지금은 할 수 없을 때 ("사진은 최대 3장까지…")
  * - error   실패    요청이 실패했을 때 ("게시글을 삭제하지 못했어요")
  *
- * 되돌릴 수 있는 동작(숨기기 등)은 action을 넘겨 오른쪽 글자 버튼을 함께 띄운다.
+ * 되돌릴 수 있는 동작(숨기기 등)은 action을 넘겨 오른쪽 글자 버튼을 함께 띄운다. 초점이나 손가락 · 마우스가
+ * 토스트 안에 있는 동안은 저절로 닫히지 않는다 — 버튼을 찾아가는 중에 사라지지 않게.
+ *
+ * 화면 읽기: 알림 영역(실패는 alert, 나머지는 status)을 늘 붙여 두고 그 안에 토스트를 넣고 뺀다 —
+ * 영역이 토스트와 함께 새로 붙으면 읽어 주지 않는 화면 읽기가 있다.
  *
  * 오류 기록(`error_shown`, #583): error 토스트는 띄울 때마다 남긴다. 부르는 쪽은 아는 만큼(서버 코드 · 칸)
  * `error`로 싣는다. 오류가 아닌 모양(입력 검사 안내 등)이라도 `error`를 넘기면 남긴다.
@@ -103,6 +107,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const openRef = useRef(false);
   const dragStart = useRef<number | null>(null);
   const hasActionRef = useRef(false);
+  // 액션 토스트 안에 초점 · 포인터가 있는지 — 있는 동안은 타이머를 멈춘다.
+  const holdRef = useRef({ focus: false, pointer: false });
+  // 떠 있는 토스트가 어느 알림 영역(alert · status)에 있는지.
+  const alertRef = useRef(false);
 
   const clearTimers = () => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -114,6 +122,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setPhase("leaving");
     unmountTimer.current = setTimeout(() => {
       openRef.current = false;
+      // 붙은 채 사라지면 pointerleave · blur가 안 올 수 있다 — 다음 토스트가 멈춘 채 시작하지 않게 비운다.
+      holdRef.current = { focus: false, pointer: false };
       setToast(null);
       setDragY(null);
     }, TOAST_LEAVE_MS);
@@ -122,6 +132,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const scheduleHide = useCallback(
     (hasAction: boolean) => {
       if (hideTimer.current) clearTimeout(hideTimer.current);
+      const { focus, pointer } = holdRef.current;
+      if (hasAction && (focus || pointer)) return;
       hideTimer.current = setTimeout(
         dismiss,
         hasAction ? TOAST_WITH_ACTION_VISIBLE_MS : TOAST_VISIBLE_MS,
@@ -137,8 +149,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const action = options?.action ?? null;
       hasActionRef.current = action !== null;
       if (tone === "error" || options?.error) trackErrorShown(options?.error);
+      const asAlert = tone === "error";
+      // 알림 영역이 바뀌면(예: 되돌리기 → 실패) 토스트가 다른 영역으로 옮겨 붙으니 새로 띄우듯 떠오르게 한다.
+      const sameRegion = asAlert === alertRef.current;
+      alertRef.current = asAlert;
 
-      if (openRef.current) {
+      if (openRef.current && sameRegion) {
         // 떠 있는 토스트가 다시 불리면 상자는 그대로 두고 글자(아이콘 포함)만 새로 올라온다 —
         // 같은 자리에 같은 모양이면 새 소식인지, 같은 일이 한 번 더 일어났는지 알 수 없다.
         // 사라지는 중이었으면 다시 올린다.
@@ -152,6 +168,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         setDragY(null);
       } else {
         openRef.current = true;
+        holdRef.current = { focus: false, pointer: false };
         setToast({ message, tone, action, turn: 0 });
         setPhase("enter");
       }
@@ -201,76 +218,104 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     scheduleHide(hasActionRef.current);
   };
 
+  // ── 액션 토스트는 초점 · 포인터가 안에 있는 동안 멈춘다 ──────────
+  const hold = (kind: "focus" | "pointer", on: boolean) => {
+    if (!hasActionRef.current) return;
+    holdRef.current = { ...holdRef.current, [kind]: on };
+    if (on) {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    } else {
+      scheduleHide(true);
+    }
+  };
+
+  const isAlert = toast?.tone === "error";
+  const toastBox =
+    toast !== null ? (
+      // 최소 높이 58(여러 줄이면 늘어남) · 모서리 20 · 짙은 바탕 + 옅은 그림자 · Body S.
+      // 아이콘↔글자 12, 글자↔버튼 8.
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onPointerEnter={() => hold("pointer", true)}
+        onPointerLeave={() => hold("pointer", false)}
+        onFocus={() => hold("focus", true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            hold("focus", false);
+          }
+        }}
+        style={
+          dragY !== null
+            ? {
+                translate: `0 ${phase === "leaving" ? dragY + 24 : dragY}px`,
+                opacity:
+                  phase === "leaving"
+                    ? 0
+                    : Math.max(0.3, 1 - Math.max(0, dragY) / 120),
+              }
+            : undefined
+        }
+        className={cn(
+          "pointer-events-auto flex min-h-[58px] w-full touch-none select-none items-center gap-3 rounded-20 bg-toast-strong-background py-2 pl-4 pr-3 text-body-s text-toast-default-text shadow-[0_10px_28px_rgb(13_13_13/0.22)]",
+          // 나타날 때 16 아래·0.96에서 500ms 스프링으로 떠오르고, 사라질 때 200ms에 8 내려가며 흐려진다.
+          // 동작 줄이기 설정이면 옅게 나타나고 사라지기만 한다.
+          dragging
+            ? "transition-none"
+            : "transition-opacity motion-safe:transition-[opacity,translate,scale]",
+          phase === "enter" &&
+            "opacity-0 motion-safe:translate-y-4 motion-safe:scale-96",
+          phase === "shown" &&
+            "translate-y-0 scale-100 opacity-100 duration-500 ease-spring-gentle",
+          phase === "leaving" &&
+            "opacity-0 duration-200 ease-in motion-safe:translate-y-2",
+        )}
+      >
+        <span
+          key={toast.turn}
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-3",
+            toast.turn > 0 && "motion-safe:animate-toast-text-in",
+          )}
+        >
+          <ToastIcon tone={toast.tone} />
+          <span className="min-w-0 flex-1">{toast.message}</span>
+        </span>
+        {toast.action ? (
+          // 면 없는 하늘색 글자 버튼 — 상자 하나에 색 면은 짙은 바탕 하나만 둔다.
+          <button
+            type="button"
+            onClick={() => {
+              const { onAction } = toast.action!;
+              dismiss();
+              onAction();
+            }}
+            className="shrink-0 rounded-10 px-2 py-2 text-button-s text-toast-action-text motion-safe:transition-colors motion-safe:duration-120 active:bg-toast-action-pressed-bg"
+          >
+            {toast.action.label}
+          </button>
+        ) : null}
+      </div>
+    ) : null;
+
+  // 하단 여백은 화면이 정한다(globals.css의 --toast-bottom-inset):
+  // 기본 16, 댓글 입력 바가 있는 상세는 바 위(85). z는 최상단 —
+  // 우하단 플로팅 버튼(FAB, z auto)과 시트·알럿(z-50)보다 위에 와야 한다.
+  // 두 알림 영역은 비어 있을 때도 붙어 있다(크기 없음 · 누름 통과).
+  const regionClass =
+    "pointer-events-none fixed inset-x-[calc(var(--app-gutter)_+_1rem)] bottom-[calc(var(--toast-bottom-inset)_+_var(--safe-area-bottom))] z-[60]";
+
   return (
     <ToastContext.Provider value={{ show }}>
       {children}
-      {toast !== null ? (
-        // 하단 여백은 화면이 정한다(globals.css의 --toast-bottom-inset):
-        // 기본 16, 댓글 입력 바가 있는 상세는 바 위(85). z는 최상단 —
-        // 우하단 플로팅 버튼(FAB, z auto)과 시트·알럿(z-50)보다 위에 와야 한다.
-        <div className="pointer-events-none fixed inset-x-[calc(var(--app-gutter)_+_1rem)] bottom-[calc(var(--toast-bottom-inset)_+_var(--safe-area-bottom))] z-[60]">
-          {/* 최소 높이 58(여러 줄이면 늘어남) · 모서리 20 · 짙은 바탕 + 옅은 그림자 · Body S.
-              아이콘↔글자 12, 글자↔버튼 8. */}
-          <div
-            role={toast.tone === "error" ? "alert" : "status"}
-            aria-live={toast.tone === "error" ? "assertive" : "polite"}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerEnd}
-            onPointerCancel={onPointerEnd}
-            style={
-              dragY !== null
-                ? {
-                    translate: `0 ${phase === "leaving" ? dragY + 24 : dragY}px`,
-                    opacity:
-                      phase === "leaving"
-                        ? 0
-                        : Math.max(0.3, 1 - Math.max(0, dragY) / 120),
-                  }
-                : undefined
-            }
-            className={cn(
-              "pointer-events-auto flex min-h-[58px] w-full touch-none select-none items-center gap-3 rounded-20 bg-toast-strong-background py-2 pl-4 pr-3 text-body-s text-toast-default-text shadow-[0_10px_28px_rgb(13_13_13/0.22)]",
-              // 나타날 때 16 아래·0.96에서 500ms 스프링으로 떠오르고, 사라질 때 200ms에 8 내려가며 흐려진다.
-              // 동작 줄이기 설정이면 옅게 나타나고 사라지기만 한다.
-              dragging
-                ? "transition-none"
-                : "transition-opacity motion-safe:transition-[opacity,translate,scale]",
-              phase === "enter" &&
-                "opacity-0 motion-safe:translate-y-4 motion-safe:scale-96",
-              phase === "shown" &&
-                "translate-y-0 scale-100 opacity-100 duration-500 ease-spring-gentle",
-              phase === "leaving" &&
-                "opacity-0 duration-200 ease-in motion-safe:translate-y-2",
-            )}
-          >
-            <span
-              key={toast.turn}
-              className={cn(
-                "flex min-w-0 flex-1 items-center gap-3",
-                toast.turn > 0 && "motion-safe:animate-toast-text-in",
-              )}
-            >
-              <ToastIcon tone={toast.tone} />
-              <span className="min-w-0 flex-1">{toast.message}</span>
-            </span>
-            {toast.action ? (
-              // 면 없는 하늘색 글자 버튼 — 상자 하나에 색 면은 짙은 바탕 하나만 둔다.
-              <button
-                type="button"
-                onClick={() => {
-                  const { onAction } = toast.action!;
-                  dismiss();
-                  onAction();
-                }}
-                className="shrink-0 rounded-10 px-2 py-2 text-button-s text-toast-action-text motion-safe:transition-colors motion-safe:duration-120 active:bg-toast-action-pressed-bg"
-              >
-                {toast.action.label}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      <div role="status" aria-live="polite" className={regionClass}>
+        {isAlert ? null : toastBox}
+      </div>
+      <div role="alert" aria-live="assertive" className={regionClass}>
+        {isAlert ? toastBox : null}
+      </div>
     </ToastContext.Provider>
   );
 }

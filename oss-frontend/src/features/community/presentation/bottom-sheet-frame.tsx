@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { useNativeSheetOpen } from "@/shared/lib/native-bridge";
+import { useDialogFocus } from "@/shared/ui/use-dialog-focus";
 import { useViewportRect } from "@/features/community/presentation/use-viewport-rect";
 
 /** 딤 페이드·시트 내려가기 시간(ms). 호출부도 닫은 뒤 이만큼 기다렸다 언마운트한다. */
@@ -16,6 +17,7 @@ export const SHEET_FADE_MS = 200;
  * PhotoSourceSheet(탭 즉시 실행하는 항목)가 같은 모양·토큰·전환을 공유하려고 뽑아냈다.
  *
  * 여는 상태는 호출부가 소유한다(controlled). 닫히면 내려간 뒤 스스로 언마운트한다.
+ * 열리면 초점이 제목으로 들어오고(안쪽 부품이 먼저 잡으면 그대로), Esc로 닫히며, 닫히면 누른 버튼으로 돌아간다.
  */
 export function BottomSheetFrame({
   open,
@@ -62,10 +64,22 @@ export function BottomSheetFrame({
     return () => cancelAnimationFrame(raf);
   }, [open]);
 
+  const titleId = useId();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const onKeyDown = useDialogFocus({
+    open,
+    mounted,
+    containerRef: sheetRef,
+    initialFocus: () => titleRef.current,
+    onEscape: onDismiss,
+  });
+
   if (!mounted) return null;
 
   return (
     <div
+      onKeyDown={onKeyDown}
       className="fixed inset-x-0 z-50 flex items-end"
       style={
         rect
@@ -74,10 +88,12 @@ export function BottomSheetFrame({
       }
     >
       {/* 딤(바깥 탭 시 닫기) — 웹뷰 영역까지만 덮인다. 앱 머리줄은 앱이 같은 시간·곡선으로 덮으므로(jiu-jitsu-ios
-          WebSheetHeaderDim) 여기 시간·곡선을 바꾸면 앱도 함께 바꾼다. */}
+          WebSheetHeaderDim) 여기 시간·곡선을 바꾸면 앱도 함께 바꾼다.
+          손가락 · 마우스 전용이라 읽기 · 탭 순서에서 뺀다 — 키보드는 Esc로 닫는다. */}
       <button
         type="button"
-        aria-label="닫기"
+        aria-hidden
+        tabIndex={-1}
         onClick={onDismiss}
         className={cn(
           "absolute inset-0 bg-bottom-sheet-selected-container-scrim",
@@ -90,9 +106,10 @@ export function BottomSheetFrame({
       />
 
       <div
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         // 올라올 때 450ms iOS 시트 곡선(넘침 없음, sheet-up) / 내려갈 때 200ms 가속(호출부가 200ms 뒤 언마운트한다).
         // 동작 줄이기면 이동 없이 바로 뜬다.
         // 아래 여백 20은 홈 인디케이터 위에서 센다 — 브라우저에서는 inset이 0이라 20 그대로다. 키보드가 떠 있으면
@@ -116,7 +133,12 @@ export function BottomSheetFrame({
         </div>
 
         {/* 제목: Title2(Semibold 20) */}
-        <h2 className="mt-4 text-left text-title-2 text-bottom-sheet-selected-container-title">
+        <h2
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className="mt-4 text-left text-title-2 text-bottom-sheet-selected-container-title outline-none"
+        >
           {title}
         </h2>
         {message ? (

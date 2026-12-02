@@ -5,29 +5,30 @@ import { EmptyState } from "@/shared/ui/empty-state";
 import { BellIcon } from "@/shared/ui/icons";
 
 /**
- * 알림함 빈 화면 — 종 아이콘 + 안내 두 줄.
+ * 알림함 빈 화면 — 종 그림 + 제목 + 설명 두 줄. 모양은 공용 EmptyState(검색 0건 · 댓글 없음과 같은 규격)다.
  *
- * 공용 EmptyState(제목 Body M)를 쓰지 않는 이유: 디자인이 아이콘을 얹고 제목도 한 단계 크다.
- * 세로 위치는 뷰포트 30% 지점(디자인 확인 — 유지).
- *
- * 아이콘 박스 배경 #E5F4FF는 디자인 지정값이다 — 대응 토큰이 없다(가장 가까운 Blue/50은 #E6F5FF).
- * 종 아이콘: 디자인 SVG(32)는 BellIcon(24)을 그대로 키운 모양 · 선 두께라 BellIcon을 32로 쓴다.
+ * 세로 자리는 다른 서브뷰 빈 화면과 같은 규칙(layout page — 제목이 화면 35% 자리).
+ * 종 그림: 디자인 그대로 64 옅은 파랑 상자(surface-primary-subtle, 알림 줄의 댓글 아이콘 상자와 같은 색) 안에 종 32.
+ * 다른 빈 화면 그림(댓글 손 40)과 크기를 억지로 맞추지 않는다 — 글자 · 간격 · 세로 자리만 공용 규칙을 따른다.
  */
 export function InboxEmptyState() {
   return (
-    <div className="flex flex-col items-center px-4 pt-[30vh] text-center">
-      <span className="inline-flex size-16 items-center justify-center rounded-20 bg-[#E5F4FF] text-interactive-primary">
-        <BellIcon size={32} />
-      </span>
-      <p className="mt-5 text-title-3 font-semibold text-text-primary">
-        아직 받은 알림이 없어요
-      </p>
-      <p className="mt-2 text-body-s font-normal text-text-secondary">
-        새로운 댓글이나 대댓글이 달리면
-        <br />
-        여기에서 알려드릴게요
-      </p>
-    </div>
+    <EmptyState
+      layout="page"
+      illustration={
+        <span className="inline-flex size-16 items-center justify-center rounded-20 bg-surface-primary-subtle text-interactive-primary">
+          <BellIcon size={32} />
+        </span>
+      }
+      title="아직 받은 알림이 없어요"
+      description={
+        <>
+          새로운 댓글이나 대댓글이 달리면
+          <br />
+          여기에서 알려드릴게요
+        </>
+      }
+    />
   );
 }
 
@@ -47,7 +48,7 @@ export function InboxGuestState() {
         label: "로그인",
         onClick: () => promptLogin({ reason: "alert" }),
       }}
-      className="pt-[35vh]"
+      layout="page"
     />
   );
 }

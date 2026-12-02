@@ -23,11 +23,12 @@ export function PostSearchEmpty({ keyword }: { keyword: string }) {
       : keyword;
 
   return (
-    // 세로 위치는 다른 서브뷰 빈 화면(내 커뮤니티 활동)과 같은 35%.
+    // 세로 위치는 다른 서브뷰 빈 화면(알림함 · 내 커뮤니티 활동)과 같은 규칙 — 제목이 화면 35% 자리.
     <EmptyState
+      layout="page"
       title={`'${preview}' 글이 아직 없어요`}
       action={{ label: "이 주제로 글쓰기", onClick: openWrite }}
-      className="pt-[35vh] wrap-anywhere"
+      className="wrap-anywhere break-keep"
     />
   );
 }

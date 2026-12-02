@@ -49,6 +49,8 @@ export function CommentSortSelect({ sort }: { sort: CommentSort }) {
     <div className="relative">
       {/* 텍스트(Label M = 12 Medium) + chevron 16, 간격 2(gap-0.5). 높이 32, 너비 콘텐츠 맞춤.
           좌 8(pl-2)/우 4(pr-1). 색 text-secondary(아이콘은 currentColor로 동일) — 왼쪽 제목 "댓글"보다 한 단계 낮춘다.
+          누르는 영역만 위아래 6씩 보이지 않게 넓혀 44를 만든다(보이는 크기는 그대로).
+          읽어 줄 때는 무엇을 고르는 버튼인지 앞에 붙인다("정렬: 최신순").
           누르는 동안 comment-sort-select/pressed 면·글자색 — radius 10은 옆 반응 버튼(comment-reaction-styles)과 맞춘다. */}
       <button
         type="button"
@@ -56,7 +58,8 @@ export function CommentSortSelect({ sort }: { sort: CommentSort }) {
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="inline-flex h-8 items-center gap-0.5 rounded-10 pl-2 pr-1 text-label-m text-text-secondary active:bg-comment-sort-select-pressed-bg active:text-comment-sort-select-pressed-text"
+        aria-label={`정렬: ${current.label}`}
+        className="relative inline-flex h-8 items-center before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] gap-0.5 rounded-10 pl-2 pr-1 text-label-m text-text-secondary active:bg-comment-sort-select-pressed-bg active:text-comment-sort-select-pressed-text"
       >
         {current.label}
         {/* 메뉴가 열려 있는 동안 위를 향한다 — 살짝 넘쳤다 돌아오는 스프링으로 돌려 열림/닫힘을 손에 느끼게. */}

@@ -326,10 +326,10 @@ export function FeedCardHeader({
           className="size-full"
         />
       </BeltAvatar>
-      {/* 아바타→닉네임 6. 닉네임: Body S(Pretendard Medium 14), 회색(text-secondary) —
-          진한 색은 제목만 갖는다. 닉네임까지 진하면 시선이 제목과 둘로 갈린다.
+      {/* 아바타→닉네임 6. 닉네임: Body S(Pretendard Medium 14), text-primary — 글 상세 작성자 줄(PostAuthorRow)과
+          같은 크기·색으로 맞춰 목록에서 상세로 넘어가도 이름 글자가 바뀌지 않는다.
           본문·제목을 키울 때 함께 키우지 않는다 — 본문(16)보다 작아야 "누가"가 "무엇"보다 앞서지 않는다. */}
-      <span className="ml-1.5 text-body-s text-feed-card-header-username-text">
+      <span className="ml-1.5 text-body-s text-text-primary">
         {author.name}
       </span>
       {/* 관장·사범 배지(#272): 닉네임에 붙여 둔다(간격 2). */}
@@ -474,40 +474,45 @@ export function FeedCardBody({
     setOverflowing(el.scrollHeight > el.clientHeight + 1);
   }, [body, expanded]);
 
-  const Title = onPress ? "button" : "p";
+  // 제목은 목록에서 글마다 하나뿐인 제목줄이라 h2로 둔다(모양은 그대로). 누를 수 있으면 h2 안에 버튼을 둔다.
+  const titleTextClass =
+    "line-clamp-2 text-left text-title-3 wrap-anywhere break-keep text-feed-card-body-title-text";
+  const renderTitle = (className: string) =>
+    onPress ? (
+      <h2 className={className}>
+        <button
+          type="button"
+          onClick={onPress}
+          className={cn(titleTextClass, "w-full")}
+        >
+          <HighlightedText text={title} words={highlightWords} />
+        </button>
+      </h2>
+    ) : (
+      <h2 className={cn(titleTextClass, className)}>
+        <HighlightedText text={title} words={highlightWords} />
+      </h2>
+    );
 
   return (
     // 제목행 → 메타행 4 (gap-1), 메타행 → 본문행 8 (gap-1 + 본문 mt-1)
     <div className={cn("flex flex-col gap-1", className)}>
-      {/* 제목: Pretendard Bold 18/24 — 카드에서 가장 먼저 읽히는 줄. 본문(16 Regular)과 크기·굵기 둘 다로 가른다(당근 SEED t6 단계).
-          넘치면 2줄까지 보이고 그 뒤는 말줄임. */}
+      {/* 제목: Title 3(18/28/600) — 글 상세 제목과 같은 토큰이라 목록에서 상세로 넘어가도 글자가 바뀌지 않는다.
+          카드에서 가장 먼저 읽히는 줄. 본문(15 Regular)과 크기·굵기 둘 다로 가른다. 넘치면 2줄까지 보이고 그 뒤는 말줄임. */}
       {trailing ? (
-        // 제목 첫 줄 높이는 제목(24) 그대로 둔다 — ⋮(28)는 -my-0.5로 위아래 2씩 겹쳐 첫 줄 세로 가운데에 맞춘다.
+        // 제목 첫 줄 높이(28)가 ⋮(28)와 같아 위쪽 정렬만으로 첫 줄 세로 가운데에 맞는다.
         // 제목은 min-w-0 + flex-1이라 ⋮ 앞에서 줄이 바뀌고 그 아래로 파고들지 않는다.
         <div className="flex items-start">
-          <Title
-            type={onPress ? "button" : undefined}
-            onClick={onPress}
-            className="line-clamp-2 min-w-0 flex-1 text-left text-[18px] leading-6 font-bold wrap-anywhere text-feed-card-body-title-text"
-          >
-            <HighlightedText text={title} words={highlightWords} />
-          </Title>
-          <div className="-my-0.5 ml-2 shrink-0">{trailing}</div>
+          {renderTitle("min-w-0 flex-1")}
+          <div className="ml-2 shrink-0">{trailing}</div>
         </div>
       ) : (
         // 오른쪽 32(pr-8)는 바로 위 헤더 ⋮(32) 폭 — 긴 제목이 ⋮ 바로 아래까지 달려 붙지 않고
         // ⋮ 안쪽 선에서 줄이 바뀐다.
-        <Title
-          type={onPress ? "button" : undefined}
-          onClick={onPress}
-          className={cn(
-            "line-clamp-2 pr-8 text-left text-[18px] leading-6 font-bold wrap-anywhere text-feed-card-body-title-text",
-          )}
-        >
-          <HighlightedText text={title} words={highlightWords} />
-        </Title>
+        renderTitle("pr-8")
       )}
-      {/* 메타행: 카테고리·날짜. Pretendard Regular 13/18, 항목 간격 10(gap-2.5). 12는 홈 목록에서 작게 읽혀 한 칸 올렸다.
+      {/* 메타행: 카테고리·날짜. Pretendard Regular 13/18, 항목 간격 10(gap-2.5). 12는 홈 목록에서 작게 읽혀 한 칸 올렸다
+          (12/02 상세처럼 12로 맞춰 봤다가 너무 작아 13으로 되돌림).
           카테고리는 한 칸 진하게(category-text), 날짜는 옅게 — "무엇"과 "언제"가 한 단어처럼 읽히지 않게. */}
       <div className="flex items-center gap-2.5 text-[13px] leading-[18px] font-normal text-feed-card-header-date-text">
         {categoryName ? (
@@ -517,13 +522,13 @@ export function FeedCardBody({
         ) : null}
         <RelativeTime iso={createdAt} />
       </div>
-      {/* 본문: Regular 16/24, 메타행 아래 8. 글 읽는 커뮤니티라 SEED 글 본문(16/24)에 맞췄다. 위계는 제목의 굵기가 맡는다.
+      {/* 본문: Regular 15/22, 메타행 아래 8 — 글 상세 본문과 같은 크기(16은 크게 읽혀 12/02 둘 다 15로). 위계는 제목의 굵기가 맡는다.
           색은 제목 다음 칸(text-secondary-strong). 내용 없는 글(#589)은 줄째 빼 빈 자리가 남지 않게 한다. */}
       {body.trim() ? (
         <p
           ref={bodyRef}
           className={cn(
-            "mt-1 whitespace-pre-wrap wrap-anywhere text-base leading-6 font-normal text-feed-card-body-text",
+            "mt-1 whitespace-pre-wrap wrap-anywhere break-keep text-[15px] leading-[22px] font-normal text-feed-card-body-text",
             !expanded && "line-clamp-3",
           )}
         >
@@ -536,8 +541,8 @@ export function FeedCardBody({
           type="button"
           data-ga="body_more"
           onClick={handleExpand}
-          // 누르는 자리만 위아래 10 · 좌우 8 넓혀 44 높이로(보이는 글자 자리는 그대로).
-          className="relative self-start text-base leading-6 font-normal text-feed-card-body-more-text before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-['']"
+          // 본문과 같은 15/22. 누르는 자리만 위아래 11 · 좌우 8 넓혀 44 높이로(보이는 글자 자리는 그대로).
+          className="relative self-start text-[15px] leading-[22px] font-normal text-feed-card-body-more-text before:absolute before:-inset-x-2 before:-inset-y-[11px] before:content-['']"
         >
           더보기
         </button>
@@ -560,7 +565,8 @@ export function FeedCardImages({
     // key=URL: 대표 이미지가 바뀌면 재마운트해 폴백·재시도 상태를 초기화한다(아바타와 동일 패턴).
     <FeedCardCover
       key={cover.url}
-      image={cover}
+      // 대체 텍스트를 따로 받지 않았으면 장수로 읽힌다 — 대표 1장만 보여도 몇 장짜리 글인지 알게.
+      image={{ ...cover, alt: cover.alt ?? `사진 ${images.length}장` }}
       // 목록은 대표 1장만 노출하므로, 나머지 장수는 대표 위 +N 오버레이로만 알린다.
       extraCount={rest.length}
       className={className}
@@ -677,10 +683,9 @@ function FeedCardCover({
         // 이미지 우하단에 여백 없이 붙는 36x36 뱃지. 이미지 안쪽으로 파고드는 좌상단만 8로 깎고,
         // 우하단은 이미지 모서리 곡률(16)을 따른다 — iOS 웹뷰에서 부모 overflow-hidden이
         // 절대배치 자식을 라운드대로 못 자르는 경우가 있어 부모 클리핑에만 기대지 않는다.
-        // role=img + aria-label로 "+4"가 아니라 장수로 읽히게 한다.
+        // 장수는 대표 사진의 대체 텍스트("사진 n장")가 읽으므로 "+4"는 읽지 않는다.
         <span
-          role="img"
-          aria-label={`이미지 ${extraCount + 1}장 중 ${extraCount}장 더 있음`}
+          aria-hidden
           className="text-body-s absolute bottom-0 right-0 inline-flex size-9 items-center justify-center rounded-br-2xl rounded-tl-lg bg-feed-card-image-badge-bg text-feed-card-image-badge-text"
         >
           +{extraCount}

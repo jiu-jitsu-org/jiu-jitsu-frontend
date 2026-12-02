@@ -51,7 +51,7 @@ export function PostActionBar({
   initialSaves?: number;
   /**
    * commentCount. 다른 버튼과 같은 규칙 — 0이면 "댓글쓰기", 1 이상이면 숫자.
-   * 낙관적 상태가 아니라 서버 렌더 값이다(댓글 등록 후 router.refresh로 갱신).
+   * 낙관적 상태가 아니라 서버 렌더 값이다(댓글을 다룬 뒤 useRefreshDetail — Server Action — 으로 갱신).
    */
   comments?: number;
   /** isCommented — 내가 댓글을 남긴 글이면 댓글 아이콘을 Active(filled)로 표시. 토글 아님. */

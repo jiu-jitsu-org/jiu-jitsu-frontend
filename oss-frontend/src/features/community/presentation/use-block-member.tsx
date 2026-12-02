@@ -50,7 +50,7 @@ async function isUnblockedResult(response: Response): Promise<boolean> {
  *
  * 댓글 ⋮ 차단과 신고 완료 토스트의 [차단](#550)이 같은 흐름을 쓴다(문구 · 확인이 진입점마다 갈리면 안 된다).
  * 차단되면 다른 웹뷰(홈 피드 등)가 다시 보일 때 반영하도록 알리고(markBlockChanged, #531), 이 화면의 다시 읽기는
- * 호출부가 한다(댓글은 router.refresh, 피드는 불러온 페이지 다시 읽기).
+ * 호출부가 한다(댓글은 목록 다시 받기 + 서버 렌더 다시(useRefreshDetail), 피드는 불러온 페이지 다시 읽기).
  *
  * from: 차단을 누른 메뉴(GA `user_block`, #580). 신고 뒤 [차단]은 신고한 메뉴다.
  *

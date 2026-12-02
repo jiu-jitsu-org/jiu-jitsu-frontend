@@ -1,17 +1,16 @@
-import { BalanceBoardSkeleton } from "@/features/community/presentation/balance/balance-board-skeleton";
-import {
-  FeedCardsSkeleton,
-  pulseDelay,
-} from "@/features/community/presentation/feed/feed-cards-skeleton";
+import { FeedCardsSkeleton } from "@/features/community/presentation/feed/feed-cards-skeleton";
 import { HomeOpenInAppBanner } from "@/features/community/presentation/feed/home-open-in-app-banner";
 
 /**
  * 메인 피드 로딩 스켈레톤.
  *
  * Server Component가 GET /board 응답을 기다리는 동안 노출된다(Next.js route loading).
- * 위에 오늘의 밸런스 게임 자리, 아래에 실제 FeedCard 레이아웃(좌우 px-4, 카드 사이 16)을 흉내 낸
- * 자리표시 카드를 둔다. 밸런스 자리를 비워 두면 데이터가 왔을 때 목록이 한 번에 아래로 밀린다
- * (진행 중인 판이 없는 날은 반대로 한 번 올라온다 — 판이 있는 날이 기본이라 이쪽에 맞춘다).
+ * 칩 줄 자리와 실제 FeedCard와 같은 높이의 자리표시 카드만 둔다.
+ *
+ * 오늘의 밸런스 게임 자리(먹색 판)는 두지 않는다. 판이 있는지는 page가 목록과 함께 받아야 알 수 있어(병렬 조회)
+ * 이 화면에서는 모른다 — 늘 깔면 판이 없는 날 먹색 판이 보였다 사라진다(QA 12/4). 판이 있는 날도 판과 목록이
+ * 같은 순간에 한 번에 바뀌어 들어오므로, 이미 그려진 글이 뒤늦게 밀려 내려가는 일은 없다.
+ * (밸런스만 따로 Suspense로 늦게 받으면 판이 있는 날 먼저 보인 글 목록 위에 판이 끼어들어 글이 통째로 밀린다.)
  *
  * 깜빡임(pulse)은 카드마다 150ms씩 늦춰 위에서 아래로 물결치게 하고, 동작 줄이기면 멈춘다.
  *
@@ -22,18 +21,15 @@ export default function Loading() {
   return (
     <main className="min-h-screen bg-surface-container" aria-hidden>
       <HomeOpenInAppBanner />
-      <BalanceGameSkeleton />
+      {/* 홈처럼 앱 머리줄 뒤까지 깔린 웹이면 맨 위를 머리줄 높이만큼 비운다 — 밸런스 판 자리를 빼서, 비우지 않으면
+          칩 줄 자리가 머리줄 아래에 숨는다. 브라우저 · 옛 앱은 0. */}
+      <div aria-hidden className="top-glass-spacer" />
       <div className="home-sheet relative bg-surface-container">
         <CategoryTabsSkeleton />
         <FeedCardsSkeleton firstDelay={1} />
       </div>
     </main>
   );
-}
-
-/** 오늘의 밸런스 게임 자리 — 홈 맨 위 스코어보드 판과 같은 먹색 뼈대(#305). */
-function BalanceGameSkeleton() {
-  return <BalanceBoardSkeleton variant="hero" style={pulseDelay(0)} />;
 }
 
 /** 카테고리 탭 줄 자리(#590) — 탭 줄과 같은 높이 · 여백이라 목록이 오면 아래가 밀리지 않는다. */

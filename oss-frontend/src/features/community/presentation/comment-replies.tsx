@@ -9,6 +9,7 @@ import {
 } from "@/features/community/domain/comment";
 import type { CommentSort } from "@/features/community/domain/post";
 import { CommentItem } from "@/features/community/presentation/comment-item";
+import { CommentMoreButton } from "@/features/community/presentation/comment-more-button";
 import {
   postedNotIn,
   useCommentReply,
@@ -18,17 +19,10 @@ import {
 import { track } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 
-/** 버튼 자리를 유지한 채 문구만 바꾼다 — 로딩·실패로 레이아웃이 흔들리지 않게. */
-const BUTTON_LABEL = {
-  idle: "대댓글 더보기",
-  loading: "불러오는 중",
-  failed: "다시 시도",
-} as const;
-
 type RepliesState = {
   /** 이 상태가 어떤 정렬·로그인 위에 쌓인 것인지 — 달라지면 통째로 버린다. */
   resetKey: string;
-  /** 이 상태가 마지막으로 본 서버 미리보기. 바뀌면 서버 렌더가 다시 돈 것이다(답글 등록·삭제 등). */
+  /** 이 상태가 마지막으로 본 서버 미리보기. 바뀌면 서버 렌더가 다시 돌았거나 목록이 첫 페이지를 다시 받은 것이다(답글 등록·삭제 등). */
   preview: Comment[];
   /** 「더보기」로 이어 받은 페이지들(page 0부터 순서대로). */
   pages: Comment[][];
@@ -42,7 +36,7 @@ type RepliesState = {
   generation: number;
   /** 서버가 알려준 다음 페이지 존재 여부. null이면 아직 한 번도 부르지 않았다. */
   hasNext: boolean | null;
-  status: keyof typeof BUTTON_LABEL;
+  status: "idle" | "loading" | "failed";
 };
 
 /** 서버가 상세 응답에 실어 주는 대댓글 미리보기 개수(backend#111). */
@@ -85,9 +79,13 @@ async function fetchReplyPage(
 ): Promise<{ items: Comment[]; hasNext: boolean } | null> {
   const response = await bffFetch(
     `/api/community/comments/${parentId}/replies?page=${page}&sort=${sort}`,
-    // 같은 URL을 다시 열었을 때 브라우저 캐시가 옛 목록을 돌려주면, 그 사이 달린 답글이
-    // 영영 안 보인다 — 더보기는 매번 서버에 물어야 한다.
-    { cache: "no-store" },
+    {
+      // 같은 URL을 다시 열었을 때 브라우저 캐시가 옛 목록을 돌려주면, 그 사이 달린 답글이
+      // 영영 안 보인다 — 더보기는 매번 서버에 물어야 한다.
+      cache: "no-store",
+      // 멈춘 연결에서 "불러오는 중"이 끝나지 않게 15초 뒤 실패로 본다(댓글 더보기와 같다).
+      signal: AbortSignal.timeout(15_000),
+    },
   ).catch(() => null);
 
   if (!response?.ok) return null;
@@ -124,7 +122,7 @@ async function fetchReplyPage(
  * - 최신순: 마지막 3개가 오고, 「이전 대댓글 더보기」는 위에 붙어 앞의 답글을 위로 펼친다.
  *   그래서 방금 단 답글은 묶음 맨 아래, 입력창에 가장 가까운 자리에 바로 보인다.
  *
- * 펼쳐 둔 채 서버 렌더가 다시 돌면(답글 등록·삭제·신고·차단) 이어 받은 페이지를 버리지 않고
+ * 펼쳐 둔 채 미리보기가 새로 오면(답글 등록·삭제·신고·차단 뒤 목록 다시 받기 · 서버 렌더) 이어 받은 페이지를 버리지 않고
  * 같은 범위를 다시 받아 바꿔 끼운다(댓글 목록과 같은 방식). 다시 받는 동안은 옛 줄이 그대로 보인다.
  * 정렬·로그인이 바뀔 때만 접는다.
  *
@@ -162,7 +160,7 @@ export function CommentReplies({
 
   // 이번 렌더에서 유효한 상태(렌더 중 setState — prop 변경 시 상태 조정 패턴, CommentList와 같다).
   // - 정렬·로그인이 바뀌었으면 통째로 새로 시작한다.
-  // - 미리보기만 바뀌었으면(서버 렌더 재실행) 펼친 건 두고, 옛 미리보기를 붙들어 둔 채 다시 받기를 건다.
+  // - 미리보기만 바뀌었으면(목록 다시 받기 · 서버 렌더 재실행) 펼친 건 두고, 옛 미리보기를 붙들어 둔 채 다시 받기를 건다.
   let current = state;
   if (current.resetKey !== resetKey) {
     current = initialState(resetKey, replies);
@@ -215,7 +213,7 @@ export function CommentReplies({
   // 최신순은 앞의(오래된) 답글이 남아 있으므로 버튼이 위로 간다.
   const loadsEarlier = sort === "latest";
 
-  // 서버 렌더가 다시 돌면 이어 받은 범위(page 0..n-1)를 다시 받아 바꿔 끼운다.
+  // 미리보기가 새로 오면 이어 받은 범위(page 0..n-1)를 다시 받아 바꿔 끼운다.
   // 최신 상태는 ref로 본다 — 이 effect는 generation이 바뀔 때만 돌아야 해서 상태를 deps에 넣지 않는다.
   const latestRef = useRef({ current, parentId, sort, postAuthorId });
   useEffect(() => {
@@ -387,7 +385,7 @@ export function CommentReplies({
       if (prev.generation !== generation) return { ...prev, status: "idle" };
       // 같은 페이지를 두 번 받은 경우(연타) 뒤의 것은 버린다 — 붙이면 다음 요청이 한 페이지를 건너뛴다.
       if (prev.pages.length !== page) return prev;
-      // 실패해도 지금까지 받은 것은 남긴다 — 버튼만 "다시 시도"로 바뀌고 목록은 그대로다.
+      // 실패해도 지금까지 받은 것은 남긴다 — 버튼만 안내와 "다시 시도"로 바뀌고 목록은 그대로다.
       if (!result) return { ...prev, status: "failed" };
 
       // 응답에 "작성자" 필드가 없어 서버 렌더 경로와 같은 규칙으로 채운다 — 안 하면 더보기로 불러온 줄만 배지가 빠진다.
@@ -414,19 +412,15 @@ export function CommentReplies({
   if (items.length === 0 && !hasMore) return null;
 
   const moreButton = hasMore ? (
-    <button
-      type="button"
-      onClick={() => void loadNextPage()}
-      disabled={current.status === "loading"}
-      // 높이 19 고정. 텍스트는 대댓글 본문 좌측과 정렬 → 아바타 24 + gap 4 = 28 들여쓰기(pl-7).
-      // 폰트 Body M, 색 comment-replies-text.
-      // 눌렀을 때 살짝 옅어져 눌림을 알린다(면·테두리 없는 글자 버튼이라 투명도로만).
-      className="flex h-[19px] items-center self-start pl-7 text-body-m text-comment-replies-text motion-safe:transition-opacity motion-safe:duration-150 active:opacity-60"
-    >
-      {current.status === "idle" && loadsEarlier
-        ? "이전 대댓글 더보기"
-        : BUTTON_LABEL[current.status]}
-    </button>
+    // 글자는 대댓글 본문 왼쪽에 맞춘다 → 벨트 아바타 32 + gap 4 = 36 들여쓰기(pl-9).
+    // 모양 · 실패 안내는 댓글 더보기와 같다(CommentMoreButton).
+    <CommentMoreButton
+      label={loadsEarlier ? "이전 대댓글 더보기" : "대댓글 더보기"}
+      status={current.status}
+      failedMessage="대댓글을 더 불러오지 못했어요"
+      onLoad={() => void loadNextPage()}
+      className="pl-9"
+    />
   ) : null;
 
   return (

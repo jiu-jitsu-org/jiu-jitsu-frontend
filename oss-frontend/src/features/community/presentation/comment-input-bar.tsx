@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   useAuth,
@@ -22,6 +21,7 @@ import {
   mentionPrefix,
   swapMention,
 } from "@/features/community/presentation/comment-mention";
+import { requestCommentRefresh } from "@/features/community/presentation/comment-refresh";
 import { useCommentReply } from "@/features/community/presentation/comment-reply-context";
 import { useLoginGuard } from "@/features/community/presentation/use-login-guard";
 import {
@@ -49,8 +49,8 @@ export const COMMENT_INPUT_ELEMENT_ID = "community-comment-input";
 /**
  * 하단 댓글 입력 바 (클라이언트 leaf).
  *
- * 제출 시 BFF로 POST하고, 응답의 댓글을 목록에 바로 넣은 뒤(#486) router.refresh()로 서버 렌더
- * 댓글 목록을 뒤에서 다시 가져온다. 401이면 네이티브 로그인 유도.
+ * 제출 시 BFF로 POST하고, 응답의 댓글을 목록에 바로 넣은 뒤(#486) 댓글 목록에 다시 읽으라고 알린다
+ * (requestCommentRefresh — 망 오류에도 문서 전체를 다시 불러오지 않는다). 401이면 네이티브 로그인 유도.
  *
  * 답글 모드: 댓글의 답글 버튼이 대상을 지정하면 입력창 위에 "○○님에게 답글" 칩이 뜨고,
  * 전송 시 parentId가 함께 나간다(대댓글에서 연 답글이면 누른 대댓글 id도 mentionCommentId로, #473).
@@ -75,7 +75,6 @@ export function CommentInputBar({
   /** 내 글에 다는 댓글인가(밸런스 게임은 운영 글이라 false). */
   isOwnPost: boolean;
 }) {
-  const router = useRouter();
   const demo = useIsDemoMode();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [value, setValue] = useState("");
@@ -218,6 +217,8 @@ export function CommentInputBar({
     value.trim().length > 0 && !isMentionOnly(value, target) && !submitting;
   // 등록에 성공할 때마다 1씩 — 아이콘 key로 써서 종이비행기 모션을 처음부터 다시 재생한다.
   const [sentCount, setSentCount] = useState(0);
+  // 답장 대상 줄("○○님에게 답장") — 입력창이 이 줄을 설명으로 읽게 잇는다.
+  const replyTargetId = useId();
 
   async function submit() {
     const content = value.trim();
@@ -297,8 +298,9 @@ export function CommentInputBar({
       }
       // 답글도 최상위 댓글도 대상 해제만 한다.
       cancelReply();
-      // 서버 렌더 목록 재요청 — 뒤에서 돌아 댓글 수·정렬을 맞추고, 같은 id는 서버 것으로 바뀐다.
-      router.refresh();
+      // 댓글 목록 다시 받기 — 뒤에서 돌아 정렬을 맞추고 같은 id는 서버 것으로 바뀐다. 받기에 성공하면
+      // 목록이 서버 렌더도 돌려 댓글 수를 맞춘다.
+      requestCommentRefresh();
       // 벨트가 없는 회원이면 벨트를 묻는다(#275). 노출 규칙은 Provider가 본다.
       requestBeltPrompt("comment_create");
     } finally {
@@ -342,7 +344,10 @@ export function CommentInputBar({
                 size={24}
                 className="shrink-0 text-comment-input-bar-reply-ref-thread-icon"
               />
-              <span className="min-w-0 flex-1 truncate text-body-s text-comment-input-bar-reply-ref-text">
+              <span
+                id={replyTargetId}
+                className="min-w-0 flex-1 truncate text-body-s text-comment-input-bar-reply-ref-text"
+              >
                 {shownTarget.nickname}님에게 답장
               </span>
               {/* 버튼 영역 40x40(size-10) = 아이콘 24 + 사방 여백 8. 우측 16은 이 버튼 바깥 기준.
@@ -385,7 +390,7 @@ export function CommentInputBar({
             onClick={guard(() => {}, "comment", "")}
             className="flex-1 rounded-[24px] bg-comment-input-bar-bg px-4 py-[10px] text-left text-body-s text-comment-input-bar-placeholder"
           >
-            로그인 후 이용해주세요.
+            로그인 후 쓸 수 있어요.
           </button>
         ) : (
           <textarea
@@ -399,7 +404,9 @@ export function CommentInputBar({
             readOnly={submitting}
             aria-busy={submitting}
             onChange={(event) => setValue(event.target.value)}
-            placeholder="댓글을 입력해주세요."
+            aria-label={target ? "답글" : "댓글"}
+            aria-describedby={target ? replyTargetId : undefined}
+            placeholder="댓글을 입력해 주세요."
             className="max-h-[125px] flex-1 resize-none overflow-y-auto rounded-[24px] bg-comment-input-bar-bg px-4 py-[10px] text-body-s text-comment-input-bar-text outline-none placeholder:text-comment-input-bar-placeholder"
           />
         )}
@@ -409,9 +416,10 @@ export function CommentInputBar({
         disabled={!canSubmit}
         aria-label="댓글 등록"
         // 버튼 40x40(size-10) = 종이비행기 아이콘 24 + 상하좌우 여백 8(가운데 정렬). 우측 고정.
+        // 누르는 영역만 사방 2씩 보이지 않게 넓혀 44를 만든다(보이는 크기·간격은 그대로).
         // 전송 중: 스피너(active색) / 입력 1자 이상: send-icon-active / 빈 상태: send-icon-disabled.
         className={cn(
-          "inline-flex size-10 shrink-0 items-center justify-center rounded-full",
+          "relative inline-flex size-10 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-0.5 before:content-['']",
           canSubmit && REACTION_PRESS_MOTION,
           submitting || canSubmit
             ? "text-comment-input-bar-send-icon-active"
@@ -419,7 +427,11 @@ export function CommentInputBar({
         )}
       >
         {submitting ? (
-          <LoadingIcon size={24} className="animate-spin" />
+          // 동작 줄이기면 돌지 않고 숨 쉬듯 깜빡인다(kit Spinner와 같은 처리).
+          <LoadingIcon
+            size={24}
+            className="motion-safe:animate-spin motion-reduce:animate-pulse"
+          />
         ) : (
           <span
             key={sentCount}

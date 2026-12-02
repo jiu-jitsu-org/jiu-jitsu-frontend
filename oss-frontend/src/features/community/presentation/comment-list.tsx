@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -11,6 +10,11 @@ import {
 import type { CommentSort } from "@/features/community/domain/post";
 import { useOnBlockChange } from "@/features/community/presentation/block-change-watcher";
 import { CommentItem } from "@/features/community/presentation/comment-item";
+import { CommentMoreButton } from "@/features/community/presentation/comment-more-button";
+import {
+  useOnCommentRefresh,
+  useRefreshDetail,
+} from "@/features/community/presentation/comment-refresh";
 import {
   postedNotIn,
   ROOT_PLACEMENT,
@@ -18,19 +22,18 @@ import {
   usePlacement,
   useSettlePosted,
 } from "@/features/community/presentation/comment-reply-context";
+import { useRetryWhenOnline } from "@/features/community/presentation/connection-lost";
 import { track } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
-
-/** 버튼 자리를 유지한 채 문구만 바꾼다 — 대댓글 더보기(CommentReplies)와 같은 문구 · 같은 동작. */
-const MORE_BUTTON_LABEL = {
-  idle: "댓글 더보기",
-  loading: "불러오는 중",
-  error: "다시 시도",
-} as const;
 
 type ExtraPagesState = {
   /** 이 상태가 어떤 목록 위에 쌓인 것인지 — 글이나 정렬이 바뀌면 통째로 버린다. */
   signature: string;
+  /**
+   * 댓글을 다루고 나서 BFF로 다시 받은 첫 페이지. base는 받을 때의 서버 렌더 첫 페이지 —
+   * 그 뒤 서버 렌더가 다시 돌면(base와 달라지면) 버리고 서버 것을 쓴다.
+   */
+  first: { base: Comment[]; items: Comment[]; hasNext: boolean } | null;
   /** 서버 렌더 첫 페이지 뒤에 이어 받은 페이지들. pages[i]는 서버 page i+1이다. */
   pages: Comment[][];
   /** 마지막으로 받은 페이지의 다음 페이지 여부. 아직 안 받았으면 null(첫 페이지 값을 쓴다). */
@@ -42,7 +45,7 @@ type ExtraPagesState = {
 const COMMENT_PAGE_SIZE = 20;
 
 function initialState(signature: string): ExtraPagesState {
-  return { signature, pages: [], hasNext: null, status: "idle" };
+  return { signature, first: null, pages: [], hasNext: null, status: "idle" };
 }
 
 /** 먼저 온 항목을 남기고 id 중복을 제거한다 — 페이지 사이 새 댓글로 경계 댓글이 한 번 더 온다. */
@@ -64,8 +67,12 @@ async function fetchCommentPage(
 ): Promise<CommentListData | null> {
   const response = await bffFetch(
     `/api/community/comments?contentId=${contentId}&page=${page}&sort=${sort}`,
-    // 대댓글 더보기와 같은 이유 — 브라우저 캐시가 옛 페이지를 돌려주면 그 사이 달린 댓글이 안 보인다.
-    { cache: "no-store" },
+    {
+      // 대댓글 더보기와 같은 이유 — 브라우저 캐시가 옛 페이지를 돌려주면 그 사이 달린 댓글이 안 보인다.
+      cache: "no-store",
+      // 멈춘 연결에서 "불러오는 중"이 끝나지 않게 15초 뒤 실패로 본다.
+      signal: AbortSignal.timeout(15_000),
+    },
   ).catch(() => null);
 
   if (!response?.ok) return null;
@@ -94,9 +101,15 @@ async function fetchCommentPage(
  * 버튼으로 바꿨다 — 댓글이 끝없이 이어지면 그 아래(같은 카테고리의 다른 글, #594)에 닿을 수 없다.
  * 개수 표기가 없는 Slice라 hasNext로만 판단하고, 버튼에도 숫자를 쓰지 않는다(대댓글 더보기와 같다).
  *
- * 서버 렌더가 다시 돌면(router.refresh — 댓글·답글 등록, 삭제·신고·차단, 로그인 전환) 첫 페이지만
- * 새로 내려온다. 이어 받은 페이지를 그때 버리면 목록이 20개로 줄며 스크롤이 튀므로, 버리지 않고
- * 같은 범위를 다시 받아 바꿔 끼운다. 다시 받는 동안은 옛 줄이 보이고, 실패하면 옛 줄을 그대로 둔다.
+ * 댓글·답글 등록, 삭제·되돌리기·신고·차단 뒤(requestCommentRefresh)와 앱에서 차단이 바뀌면 받은 범위
+ * (첫 페이지 + 이어 받은 페이지)를 BFF로 다시 받아 그 자리에 바꿔 끼운다 — 스크롤은 그대로다.
+ * router.refresh를 쓰지 않는 이유는 comment-refresh 참고. 다시 받기에 성공해 서버에 닿는 것이 확인되면
+ * 그때 서버 렌더를 돌려(useRefreshDetail) 댓글 수 같은 나머지 값을 맞춘다. 실패하면 옛 줄을 그대로 두고
+ * 연결이 돌아올 때 한 번 더 받는다. 차단이 바뀐 때는 글 본문 · 작성자 표시도 바뀌므로 받기 결과와 상관없이 서버 렌더를 돌린다.
+ *
+ * 서버 렌더가 다시 돌면(위 경로 · 로그인 전환) 첫 페이지만 새로 내려온다. 이어 받은 페이지를 그때 버리면
+ * 목록이 20개로 줄며 스크롤이 튀므로, 버리지 않고 같은 범위를 다시 받아 바꿔 끼운다. 다시 받는 동안은
+ * 옛 줄이 보이고, 실패하면 옛 줄을 그대로 둔다.
  * 글이나 정렬이 바뀔 때만 통째로 버린다 — 그때는 화면이 새 첫 페이지부터 다시 그려진다.
  *
  * 방금 단 댓글은 서버 렌더를 기다리지 않고 등록 응답으로 바로 끼운다(#486) — 최신순은 맨 위,
@@ -145,13 +158,12 @@ export function CommentList({
     setState(current);
   }
 
-  const loaded = dedupeById([...comments, ...current.pages.flat()]);
-  const hasMore = current.hasNext ?? hasNext;
-
-  // 앱에서 회원 차단이 바뀌면 서버 렌더를 다시 돌린다(#488) — 그 회원의 댓글이 자리 표시로(해제면 본문으로) 바뀐다.
-  // 이어 받은 페이지는 아래 다시 받기 경로가, 펼친 대댓글은 CommentReplies가 같은 범위로 갈아 끼운다.
-  const router = useRouter();
-  useOnBlockChange(() => router.refresh());
+  // 다시 받은 첫 페이지는 서버 렌더가 그 뒤로 다시 돌지 않았을 때만 쓴다.
+  const refetchedFirst =
+    current.first?.base === comments ? current.first : null;
+  const firstItems = refetchedFirst?.items ?? comments;
+  const loaded = dedupeById([...firstItems, ...current.pages.flat()]);
+  const hasMore = current.hasNext ?? refetchedFirst?.hasNext ?? hasNext;
 
   // 방금 단 댓글 중 서버 목록에 아직 없는 것 — 등록한 순서대로 쌓여 있다.
   const { posted } = useCommentReply();
@@ -181,7 +193,7 @@ export function CommentList({
     return current.pages.length > 0 ? "refetch" : "server-render";
   });
   // 첫 페이지(서버 렌더)에서 온 댓글 — 그 미리보기 답글만 서버 렌더가 바로 가져온다.
-  const firstPageIds = new Set(comments.map((comment) => comment.id));
+  const firstPageIds = new Set(firstItems.map((comment) => comment.id));
 
   // 연달아 눌러도 한 번만 나가게 막는다(state는 다음 렌더에야 반영된다).
   const loadingRef = useRef(false);
@@ -218,7 +230,7 @@ export function CommentList({
     setState((prev) => {
       // 받는 사이 글·정렬이 바뀌었으면 버린다.
       if (prev.signature !== requestSignature) return prev;
-      // 실패해도 지금까지 받은 것은 남긴다 — 버튼만 "다시 시도"로 바뀐다.
+      // 실패해도 지금까지 받은 것은 남긴다 — 버튼만 안내와 "다시 시도"로 바뀐다.
       if (!result) return { ...prev, status: "error" };
       return {
         ...prev,
@@ -234,9 +246,69 @@ export function CommentList({
 
   // 서버 렌더가 다시 돌아 첫 페이지가 새로 오면, 이어 받은 범위(page 1..n)도 다시 받아 바꿔 끼운다.
   // 최신 상태는 ref로 본다 — 이 effect는 첫 페이지가 바뀔 때만 돌아야 해서 상태를 deps에 넣지 않는다.
-  const latestRef = useRef({ current, contentId, sort, postAuthorId });
+  const latestRef = useRef({ current, comments, contentId, sort, postAuthorId });
   useEffect(() => {
-    latestRef.current = { current, contentId, sort, postAuthorId };
+    latestRef.current = { current, comments, contentId, sort, postAuthorId };
+  });
+
+  // 댓글을 다룬 뒤 · 차단이 바뀐 뒤 받은 범위 전체(page 0..n)를 BFF로 다시 받는다(위 설명).
+  // 연달아 다시 받으면 마지막 것만 붙인다 — 앞의 응답이 늦게 와 새 결과를 덮지 않게.
+  const refreshSeqRef = useRef(0);
+  // 다시 받기에 실패한 채인지 — 연결이 돌아오면 한 번 더 받는다.
+  const refreshFailedRef = useRef(false);
+  const refreshDetail = useRefreshDetail();
+  // 서버 렌더까지 돌렸으면 true.
+  const refreshComments = useCallback(async (): Promise<boolean> => {
+    const { current, comments, contentId, sort, postAuthorId } =
+      latestRef.current;
+    const seq = ++refreshSeqRef.current;
+    const count = current.pages.length;
+    const requestSignature = current.signature;
+
+    const results = await Promise.all(
+      Array.from({ length: count + 1 }, (_, page) =>
+        fetchCommentPage(contentId, sort, page),
+      ),
+    );
+    if (seq !== refreshSeqRef.current) return false;
+    // 한 페이지라도 실패하면 옛 줄을 그대로 둔다 — 일부만 바꾸면 페이지 경계가 어긋난다.
+    // 서버에 닿지 않았을 수 있으니 서버 렌더도 돌리지 않는다.
+    if (results.some((result) => !result)) {
+      refreshFailedRef.current = true;
+      return false;
+    }
+    refreshFailedRef.current = false;
+    const [first, ...rest] = (results as CommentListData[]).map((page) =>
+      markPostAuthorComments(page.items, postAuthorId),
+    );
+    const firstHasNext = (results[0] as CommentListData).hasNext;
+    const lastHasNext = (results[count] as CommentListData).hasNext;
+
+    setState((prev) => {
+      if (prev.signature !== requestSignature) return prev;
+      // 다시 받는 사이 뒤 페이지를 더 받았으면 그 부분은 남긴다.
+      const tail = prev.pages.slice(count);
+      return {
+        ...prev,
+        first: { base: comments, items: first, hasNext: firstHasNext },
+        pages: [...rest, ...tail],
+        hasNext: tail.length > 0 ? prev.hasNext : count > 0 ? lastHasNext : null,
+      };
+    });
+    // 방금 서버에 닿았다 — 서버 렌더를 돌려 댓글 수 · 내 댓글 표시 같은 나머지 값을 맞춘다.
+    void refreshDetail();
+    return true;
+  }, [refreshDetail]);
+  useOnCommentRefresh(() => void refreshComments());
+  // 앱에서 회원 차단이 바뀌면(#488) 그 회원의 댓글이 자리 표시로(해제면 본문으로) 바뀐다.
+  // 펼친 대댓글은 CommentReplies가 같은 범위로 갈아 끼운다. 댓글 받기가 실패해도 서버 렌더는 돌린다.
+  useOnBlockChange(() => {
+    void refreshComments().then((refreshed) => {
+      if (!refreshed) void refreshDetail();
+    });
+  });
+  useRetryWhenOnline(() => {
+    if (refreshFailedRef.current) void refreshComments();
   });
   useEffect(() => {
     const { current, contentId, sort, postAuthorId } = latestRef.current;
@@ -306,17 +378,16 @@ export function CommentList({
       </ul>
 
       {hasMore ? (
-        // 대댓글 더보기와 같은 글자 버튼(Body M · comment-replies-text · 높이 19 · 눌림 투명도).
+        // 대댓글 더보기와 같은 글자 버튼(CommentMoreButton).
         // 글자는 댓글 본문 왼쪽(벨트 아바타 32 + 간격 4 = 36, pl-9)에 맞춘다 — 대댓글 더보기가 대댓글 쪽에 붙듯.
-        // 실패하면 "다시 시도"로 바뀌고 다시 누르면 같은 페이지를 다시 받는다.
-        <button
-          type="button"
-          onClick={() => void loadMore()}
-          disabled={current.status === "loading"}
-          className="flex h-[19px] items-center self-start pl-9 text-body-m text-comment-replies-text motion-safe:transition-opacity motion-safe:duration-150 active:opacity-60"
-        >
-          {MORE_BUTTON_LABEL[current.status]}
-        </button>
+        // 실패하면 안내와 "다시 시도"로 바뀌고 다시 누르면 같은 페이지를 다시 받는다.
+        <CommentMoreButton
+          label="댓글 더보기"
+          status={current.status === "error" ? "failed" : current.status}
+          failedMessage="댓글을 더 불러오지 못했어요"
+          onLoad={() => void loadMore()}
+          className="pl-9"
+        />
       ) : null}
     </div>
   );

@@ -207,7 +207,7 @@ export function ChipDoc() {
       <Sub>필수 선택을 비운 채 등록</Sub>
       <P>
         글쓰기에서 카테고리를 고르지 않고 등록을 누르면 꺼진 칩 테두리가 오류 색으로 바뀐다(
-        <Code>invalid</Code>). 어느 칸이 비었는지 &lsquo;카테고리를 선택해주세요&rsquo; 안내와 함께 짚어 준다.
+        <Code>invalid</Code>). 어느 칸이 비었는지 &lsquo;카테고리를 선택해 주세요&rsquo; 안내와 함께 짚어 준다.
       </P>
     </DocPage>
   );

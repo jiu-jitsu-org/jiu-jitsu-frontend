@@ -54,6 +54,7 @@ import { isNativeBridgeAvailable } from "@/shared/lib/native-bridge";
 import { cn } from "@/shared/lib/cn";
 import { IconButton } from "@/shared/ui/icon-button";
 import { RetryIcon } from "@/shared/ui/icons";
+import { Spinner } from "@/shared/ui/spinner";
 import { TAB_BAR_CLEARANCE } from "@/shared/ui/tab-bar-clearance";
 import {
   type PendingToastAction,
@@ -142,7 +143,7 @@ export function CommunityFeedList({
   /** 검색 결과(#591) — 카드 제목 · 본문에서 이 단어가 든 자리를 표시한다. */
   highlightWords?: readonly string[];
   /**
-   * 마지막 장 아래 '여기가 끝이에요, 오쓰!' 를 붙일지. 검색 결과는 위에 개수가 있어 끝을
+   * 마지막 장 아래 '여기가 끝이에요, 오스!' 를 붙일지. 검색 결과는 위에 개수가 있어 끝을
    * 따로 알릴 필요가 없다 — 결과가 한두 개일 때 문구만 덩그러니 남는다.
    */
   showListEnd?: boolean;
@@ -585,7 +586,8 @@ function FeedCardItem({
       likes: post.counts.likes,
       saves: post.counts.saves,
     });
-  const { guest, guard } = useLoginGuard();
+  // 비로그인이면 앱 · 외부 브라우저 모두 ⋮(신고 · 숨기기 · 차단)를 감춘다 — 고른 뒤에야 로그인 필요로 실패하지 않게(상세와 같다).
+  const { signedOut, guard } = useLoginGuard();
 
   return (
     <FeedCard
@@ -600,7 +602,7 @@ function FeedCardItem({
       categoryName={post.categoryName}
       title={post.title}
       body={post.body}
-      images={post.images.map((image) => ({ url: image.imageUrl, alt: "" }))}
+      images={post.images.map((image) => ({ url: image.imageUrl }))}
       counts={{
         comments: post.counts.comments,
         likes,
@@ -637,7 +639,7 @@ function FeedCardItem({
         "북마크는 OSS 앱에서 로그인 후 저장할 수 있어요.",
       )}
       menu={
-        guest ? undefined : (
+        signedOut ? undefined : (
           <FeedCardMenu
             postId={post.id}
             commentCount={post.counts.comments}
@@ -667,11 +669,7 @@ export function FeedLoadingMore({
 }) {
   return (
     <div className="flex h-[69px] items-center justify-center px-4 motion-safe:animate-fade-in">
-      <span
-        className="size-5 animate-spin rounded-full border-2 border-feed-card-header-avatar-bg border-t-transparent"
-        role="status"
-        aria-label={label}
-      />
+      <Spinner label={label} className="size-5" />
     </div>
   );
 }

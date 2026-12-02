@@ -44,9 +44,11 @@ export function parsePostWritePrefill(
       ? id
       : null;
   // 줄바꿈은 제목이 받지 않는다(글쓰기 입력과 같은 규칙) — 공백으로 바꾼다.
+  // 자르기는 입력칸 maxLength와 같은 UTF-16 단위라 이모지 한가운데서 잘릴 수 있다 — 짝 잃은 반쪽은 지운다.
   const title = single(raw.title)
     .replace(/[\r\n]+/g, " ")
     .slice(0, POST_TITLE_MAX_LENGTH)
+    .replace(/\p{Cs}/gu, "")
     .trim();
   const topic = single(raw.topic).slice(0, TOPIC_MAX_LENGTH).trim();
   // 주소는 누구나 꾸밀 수 있다 — 고른 카테고리의 서버 weeklyTopic과 정확히 같을 때만 보여 주고, 다르면 버린다.

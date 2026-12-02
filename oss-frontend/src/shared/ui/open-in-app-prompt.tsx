@@ -5,7 +5,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -20,6 +22,7 @@ import {
   FILLED_BUTTON_PRESSED_BG,
   PRESS_BOUNCE,
 } from "@/shared/ui/press-styles";
+import { useDialogFocus } from "@/shared/ui/use-dialog-focus";
 
 /**
  * 외부 브라우저(비로그인)에서 로그인이 필요한 행위를 눌렀을 때 띄우는 "앱에서 계속하기" 안내.
@@ -52,8 +55,7 @@ type OpenInAppPromptContextValue = {
 const OpenInAppPromptContext =
   createContext<OpenInAppPromptContextValue | null>(null);
 
-const DEFAULT_MESSAGE =
-  "로그인이 필요한 기능이에요. OSS 앱에서 로그인 후 이용할 수 있어요.";
+const DEFAULT_MESSAGE = "OSS 앱에서 로그인 후 이용할 수 있어요.";
 
 /** 페이드 아웃이 끝난 뒤 언마운트(ConfirmDialog와 같은 전환 시간). */
 const DIALOG_FADE_MS = 200;
@@ -96,6 +98,7 @@ export function OpenInAppPromptProvider({ children }: { children: ReactNode }) {
  * 규격·페이드는 community의 ConfirmDialog와 같다(알럿 폭 320 / radius 20 / 버튼 51).
  * 그것을 재사용하지 않는 이유: 확인 버튼이 `<button>`이 아니라 **`<a href>`여야** 한다 —
  * 앱 스킴은 사용자의 실제 링크 탭에만 반응한다(useOpenInAppHref 참고).
+ * 초점 · Esc는 ConfirmDialog와 같다 — 열리면 '닫기'로 들어오고, Esc로 닫히며, 닫히면 누른 버튼으로 돌아간다.
  */
 function OpenInAppDialog({
   open,
@@ -133,34 +136,54 @@ function OpenInAppDialog({
     };
   }, [open]);
 
+  const titleId = useId();
+  const messageId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onKeyDown = useDialogFocus({
+    open,
+    mounted,
+    containerRef: dialogRef,
+    initialFocus: () => dialogRef.current?.querySelector("button"),
+    onEscape: onClose,
+  });
+
   if (!mounted) return null;
 
   return (
     <div
+      onKeyDown={onKeyDown}
       className={cn(
         "fixed inset-0 z-50 flex items-center justify-center px-[27.5px] transition-opacity duration-200",
         visible ? "opacity-100" : "opacity-0",
       )}
     >
-      {/* 딤 배경(바깥 탭 시 닫기) */}
+      {/* 딤 배경(바깥 탭 시 닫기). 손가락 · 마우스 전용이라 읽기 · 탭 순서에서 뺀다 — 아래 '닫기' 버튼과
+          두 번 읽히지 않게. 키보드는 Esc · '닫기'로 닫는다. */}
       <button
         type="button"
-        aria-label="닫기"
+        aria-hidden
+        tabIndex={-1}
         data-ga="open_app_x"
         onClick={onClose}
         className="absolute inset-0 bg-dialog-dim-bg"
       />
 
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
         // 상자만 살짝 작게 시작해 톡 넘치며 자리 잡는다(ConfirmDialog와 같은 dialog-in).
         className="relative w-full max-w-[320px] rounded-20 bg-dialog-container-bg px-5 pb-5 pt-5 motion-safe:animate-dialog-in"
       >
-        <h2 className="text-left text-title-2 text-dialog-title-text">
+        <h2 id={titleId} className="text-left text-title-2 text-dialog-title-text">
           앱에서 계속할 수 있어요
         </h2>
-        <p className="mt-2 break-keep text-left text-body-m text-dialog-description-text">
+        <p
+          id={messageId}
+          className="mt-2 break-keep text-left text-body-m text-dialog-description-text"
+        >
           {message}
         </p>
 

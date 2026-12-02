@@ -58,6 +58,8 @@ const IMAGE_AUTH_TIMEOUT_MS = 30_000;
 const IMAGEKIT_UPLOAD_TIMEOUT_MS = 60_000;
 const IMAGE_REGISTER_TIMEOUT_MS = 30_000;
 
+const UNCOMPRESSED_ORIGINAL_MAX_BYTES = 20 * 1024 * 1024;
+
 /** 타임아웃으로 끊긴 요청의 WriteRequestError code(status는 0 — 응답 자체가 없음). */
 const WRITE_TIMEOUT_CODE = "TIMEOUT";
 
@@ -193,6 +195,9 @@ export async function uploadImageAndRegister(file: File): Promise<number> {
   console.info(
     `[community-write] 압축 ${file.name}: ${file.size} → ${compressed.size} bytes`,
   );
+  if (compressed.size > UNCOMPRESSED_ORIGINAL_MAX_BYTES) {
+    throw new WriteRequestError("압축하지 못한 원본이 너무 큼", 413);
+  }
 
   const auth = await fetchImageUploadAuth();
   const uploaded = await uploadToImageKit(compressed, auth);

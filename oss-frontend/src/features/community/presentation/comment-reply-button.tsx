@@ -58,7 +58,10 @@ export function CommentReplyButton({
       type="button"
       data-ga="comment_reply"
       onClick={guard(start, "reply", "답글은 OSS 앱에서 로그인 후 남길 수 있어요.")}
-      aria-label={replyCount > 0 ? `답글 ${replyCount}개` : "댓글쓰기"}
+      // 숫자만 보일 때도 무엇을 하는 버튼인지 먼저 읽히게 한다("답글 쓰기, 답글 13개").
+      aria-label={
+        replyCount > 0 ? `답글 쓰기, 답글 ${replyCount}개` : "댓글쓰기"
+      }
       className={cn(
         COMMENT_REACTION_BUTTON,
         COMMENT_REACTION_ICON,
