@@ -280,7 +280,7 @@ const TAG_INPUT_TEXT_CLASS = "text-text-primary";
  *
  * compose 패턴:
  * - 우측 체크는 작성 중엔 늘 눌리는 모양이고(#397), 필수 입력(카테고리·제목·본문)이 비어 있으면 탭 시 빠진 항목을
- *   일반 안내 토스트로 알린다(카테고리면 비선택 칩 테두리가 오류 색이 되고 칩 줄이 흔들린다, #303·#397).
+ *   일반 안내 토스트로 알린다(카테고리면 칩 줄이 옆으로 한 번 흔들린다, #303·#397 — 빨간 테두리는 뺐다, QA 12/4).
  *   제목 최소 글자 수는 탭 시 검사해 토스트로 알리고, 제목 글자 수 카운터는 채워질 때까지 오류 색으로 둔다(#251).
  *   본문은 최소 글자 수가 없다(#246).
  *   첨부 업로드 중/실패·전송 중에도 잠근다(사진 정책).
@@ -345,9 +345,8 @@ export function PostWriteScreen({
   // 올리기를 눌렀는데 제목이 최소 글자 수 미달로 막혔는지(#251). 제목 카운터를 오류 색으로 바꿔 문제인 칸을
   // 보이게 한다 — 처음 쓰는 중에는 회색 그대로이고, 조건을 채우면 바로 풀린다. 본문은 최소 글자 수가 없다(#246).
   const [titleShort, setTitleShort] = useState(false);
-  // 올리기를 눌렀는데 카테고리가 비어 막혔는지(#303). 비선택 칩 테두리를 오류 색으로 바꾸고 칩 줄을 살짝 흔들어
-  // 어디를 골라야 하는지 보인다 — 들어왔을 때는 회색 그대로이고, 칩 하나를 고르면 바로 풀린다.
-  const [categoryMissing, setCategoryMissing] = useState(false);
+  // 카테고리가 비어 등록이 막히면(#303) 칩 줄을 살짝 한 번 흔들어 어디를 골라야 하는지 보인다. 칩 테두리는 오류 색으로
+  // 바꾸지 않는다 — 칩 전부가 빨개져 화면이 경고로 덮였다(QA 12/4). 무엇이 빠졌는지는 토스트가 말한다(화면 읽기 포함).
   // 칩 줄 흔들기 횟수 — 누를 때마다 애니메이션 이름을 번갈아 걸어 처음부터 다시 흔든다(0 = 아직 안 흔듦).
   const [categoryNudge, setCategoryNudge] = useState(0);
   const { confirm, dialog } = useNativeDialog();
@@ -432,7 +431,6 @@ export function PostWriteScreen({
     }
     setFoldExit(animate ? "chips" : null);
     setCategoryId(id);
-    setCategoryMissing(false);
   }
   useLayoutEffect(() => {
     const plan = foldPlanRef.current;
@@ -1217,7 +1215,6 @@ export function PostWriteScreen({
         error: { type: "validation", field: validationError.field },
       });
       // 표시는 토스트가 말하는 칸에만 — 카테고리 안내인데 제목 카운터까지 빨개지면 어디를 고칠지 흐려진다.
-      setCategoryMissing(validationError.field === "category");
       if (validationError.field === "category") {
         setCategoryNudge((turn) => turn + 1);
       }
@@ -1471,12 +1468,13 @@ export function PostWriteScreen({
         </button>
       </AppBarShell>
 
-      {/* 카테고리 선택: 헤더 바로 아래 가로 스크롤 칩(필수값 — 미선택으로 등록을 누르면 테두리가 오류 색, #303). 목록은 서버(GET
+      {/* 카테고리 선택: 헤더 바로 아래 가로 스크롤 칩(필수값 — 미선택으로 등록을 누르면 칩 줄이 흔들린다, #303). 목록은 서버(GET
           /board/category)에서 라우트가 읽어 넘긴다. 디자인(2026-09-16): 라벨 Button S · chip/default/text,
           비선택 = 투명 배경 + 1px #CECFD1, 선택 = chip/selected/bg(#EDEFF0) + 1px #292A2E, 텍스트는 둘 다
           chip/default/text. 좌우 16(px-4)·좌우 패딩 12(px-3)·칩 간격 8(gap-2), 넘치면 가로 스크롤(스크롤바
           숨김). 스크롤 영역 밖(shrink-0)에 둬 본문을 아래로 길게 내려도 항상 헤더 아래 고정. */}
-      {/* 빠진 채로 등록을 누르면 비선택 칩 테두리가 오류 색으로 바뀌고(#303) 칩 줄이 옆으로 살짝 한 번 흔들린다(#397). */}
+      {/* 빠진 채로 등록을 누르면 칩 줄이 옆으로 살짝 한 번 흔들린다(#397). 가로 스크롤 칸(바깥)이 아니라 칩 묶음(안쪽)을
+          흔든다 — 스크롤 위치는 그대로 두고 보이는 칩만 움직인다. */}
       {/* 하나를 고르면 나머지 칩은 제자리에서 옅어지고 고른 칩이 줄 맨 앞으로 미끄러진다(500ms). 칩 간격(8)은 칩마다 오른쪽에 붙인다.
           '대회'면 그 옆 남은 폭에 대회 고르기 칸(#367)이 들어와 위쪽이 한 줄로 끝난다. */}
       <div
@@ -1522,8 +1520,6 @@ export function PostWriteScreen({
                   // 하나만 고르는 줄이라 테두리 대신 면으로 — 안 고른 칩은 옅은 회색, 고른 칩은 옅은 파랑 + 파랑 글자.
                   // (테두리 칩은 대회 필터처럼 여러 개를 켜는 옵션으로 읽혔다.)
                   tone="tint"
-                  // 미선택으로 등록이 막혔으면(#303) 비선택 칩 테두리를 오류 색으로 — 고르는 순간 풀린다.
-                  invalid={categoryMissing}
                   data-ga="category_chip"
                   onClick={() => pickCategory(category.id)}
                   aria-pressed={selected}
