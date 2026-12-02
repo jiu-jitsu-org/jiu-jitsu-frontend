@@ -586,7 +586,8 @@ function FeedCardItem({
       likes: post.counts.likes,
       saves: post.counts.saves,
     });
-  const { guest, guard } = useLoginGuard();
+  // 비로그인이면 앱 · 외부 브라우저 모두 ⋮(신고 · 숨기기 · 차단)를 감춘다 — 고른 뒤에야 로그인 필요로 실패하지 않게(상세와 같다).
+  const { signedOut, guard } = useLoginGuard();
 
   return (
     <FeedCard
@@ -638,7 +639,7 @@ function FeedCardItem({
         "북마크는 OSS 앱에서 로그인 후 저장할 수 있어요.",
       )}
       menu={
-        guest ? undefined : (
+        signedOut ? undefined : (
           <FeedCardMenu
             postId={post.id}
             commentCount={post.counts.comments}

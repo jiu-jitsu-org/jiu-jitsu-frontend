@@ -112,13 +112,21 @@ export function searchResultBucket(total: number): SearchResultBucket {
   return total <= 5 ? "1-5" : "6+";
 }
 
-/** 최근 검색에 더한다 — 맨 앞에, 같은 말은 앞으로 옮기고, 10개까지. */
+/**
+ * 최근 검색에 더한다 — 맨 앞에, 같은 말은 앞으로 옮기고, 10개까지.
+ * 같은 말은 서버처럼 띄어쓰기 · 영문 대소문자를 무시해 가린다('NoGi' = 'nogi', '오픈매트' = '오픈 매트') — 남는 건 방금 친 모양이다.
+ */
 export function addRecentSearch(
   recent: readonly string[],
   keyword: string,
 ): string[] {
-  return [keyword, ...recent.filter((item) => item !== keyword)].slice(
-    0,
-    RECENT_SEARCH_LIMIT,
-  );
+  const key = recentSearchKey(keyword);
+  return [
+    keyword,
+    ...recent.filter((item) => recentSearchKey(item) !== key),
+  ].slice(0, RECENT_SEARCH_LIMIT);
+}
+
+function recentSearchKey(keyword: string): string {
+  return keyword.replace(/\s+/g, "").toLowerCase();
 }
