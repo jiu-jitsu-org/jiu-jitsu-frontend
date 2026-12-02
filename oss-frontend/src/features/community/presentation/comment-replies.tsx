@@ -85,9 +85,13 @@ async function fetchReplyPage(
 ): Promise<{ items: Comment[]; hasNext: boolean } | null> {
   const response = await bffFetch(
     `/api/community/comments/${parentId}/replies?page=${page}&sort=${sort}`,
-    // 같은 URL을 다시 열었을 때 브라우저 캐시가 옛 목록을 돌려주면, 그 사이 달린 답글이
-    // 영영 안 보인다 — 더보기는 매번 서버에 물어야 한다.
-    { cache: "no-store" },
+    {
+      // 같은 URL을 다시 열었을 때 브라우저 캐시가 옛 목록을 돌려주면, 그 사이 달린 답글이
+      // 영영 안 보인다 — 더보기는 매번 서버에 물어야 한다.
+      cache: "no-store",
+      // 멈춘 연결에서 "불러오는 중"이 끝나지 않게 15초 뒤 실패로 본다(댓글 더보기와 같다).
+      signal: AbortSignal.timeout(15_000),
+    },
   ).catch(() => null);
 
   if (!response?.ok) return null;

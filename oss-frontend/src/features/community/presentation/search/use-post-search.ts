@@ -170,7 +170,10 @@ export function usePostSearch({
 /** 검색 첫 페이지를 읽는다. 실패하면 null. */
 async function fetchSearchFirstPage(keyword: string): Promise<PostList | null> {
   try {
-    const response = await bffFetch(feedPageUrl(searchListUrl(keyword), 0));
+    // 멈춘 연결에서 불러오는 중이 끝나지 않게 15초가 넘으면 실패로 본다.
+    const response = await bffFetch(feedPageUrl(searchListUrl(keyword), 0), {
+      signal: AbortSignal.timeout(15_000),
+    });
     if (!response.ok) return null;
     const body = (await response.json().catch(() => null)) as {
       data?: PostList;

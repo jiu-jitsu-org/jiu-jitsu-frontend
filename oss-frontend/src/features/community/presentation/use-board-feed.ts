@@ -66,6 +66,9 @@ export function useBoardFeed(
   // 걷어낸 항목을 원래 위치와 함께 기억한다 — 되돌리기가 복원할 데이터를 목록만 알고 있기 때문.
   // (상세에서 숨긴 경우 상세는 이미 닫혀 있어 게시글 데이터를 들고 있지 않다.)
   const removedRef = useRef(new Map<number, { post: PostSummary; index: number }>());
+  // 되살린 기록의 표식 — 되살린 뒤 목록이 바뀌면(복귀 재조회로 걷어 낸 글 · 바뀐 글, 숨김 등) 그 기록도 맞춘다.
+  // 되살리는 setState와 같은 렌더에 반영되도록 state로 둔다(ref면 되살리기 전 첫 페이지로 기록을 덮는다).
+  const [restoredEntryId, setRestoredEntryId] = useState<string | null>(null);
 
   const loadMore = useCallback(async () => {
     if (loadingRef.current || isLast) return;
@@ -320,7 +323,21 @@ export function useBoardFeed(
     setBaseTotal(snapshot.baseTotal);
     setRemovedIds(new Set(snapshot.removedIds));
     shiftedIdsRef.current.clear();
+    setRestoredEntryId(snapshot.entryId);
   }, []);
+
+  // 되살린 목록이 바뀌면 남긴 기록도 같이 바꾼다 — 앞으로 갔다 다시 뒤로 오면 글 열기(saveSnapshot) 없이 같은
+  // 기록을 또 되살리므로, 안 바꾸면 복귀 재조회로 걷어 낸 글이 두 번째 뒤로에 돌아온다. 자리 · 저장 시각은 그대로다.
+  useEffect(() => {
+    if (restoredEntryId === null) return;
+    updateFeedSnapshot(restoredEntryId, listUrl, {
+      items,
+      page,
+      isLast,
+      baseTotal,
+      removedIds: [...removedIds],
+    });
+  }, [baseTotal, isLast, items, listUrl, page, removedIds, restoredEntryId]);
 
   return {
     items,
@@ -395,7 +412,31 @@ function saveFeedSnapshot(snapshot: Omit<FeedSnapshot, "entryId">): void {
   }
 }
 
-/** 이 목록의 기록이 있고 뒤로 와서 다시 그려진 것이면 꺼낸다(꺼내면 지운다). */
+/** 되살린 그 기록(entryId · listUrl이 같을 때)의 목록만 바꾼다 — 그 사이 다른 글을 열어 새로 남겼으면 그대로 둔다. */
+function updateFeedSnapshot(
+  entryId: string,
+  listUrl: string,
+  list: Pick<FeedSnapshot, "items" | "page" | "isLast" | "baseTotal" | "removedIds">,
+): void {
+  try {
+    const raw = sessionStorage.getItem(FEED_SNAPSHOT_KEY);
+    if (!raw) return;
+    const snapshot = JSON.parse(raw) as FeedSnapshot;
+    if (snapshot.entryId !== entryId || snapshot.listUrl !== listUrl) return;
+    sessionStorage.setItem(
+      FEED_SNAPSHOT_KEY,
+      JSON.stringify({ ...snapshot, ...list } satisfies FeedSnapshot),
+    );
+  } catch {
+    // 저장소를 못 쓰면 옛 기록이 남을 뿐이다.
+  }
+}
+
+/**
+ * 이 목록의 기록이 있고 뒤로 와서 다시 그려진 것이면 꺼낸다.
+ * 꺼내도 지우지 않는다 — 뒤로 온 뒤 앞으로 갔다 다시 뒤로 와도 같은 칸이면 또 되살린다(지우면 두 번째 뒤로에서 첫 페이지만 남았다). 되살린 뒤 바뀐 목록은 그 기록에 다시 적는다.
+ * 다른 글을 열면 그때 새로 남긴다. 오래됐거나 떠난 사이 차단이 바뀌었으면 지운다.
+ */
 export function takeFeedSnapshot(listUrl: string): FeedSnapshot | null {
   try {
     const raw = sessionStorage.getItem(FEED_SNAPSHOT_KEY);
@@ -405,10 +446,14 @@ export function takeFeedSnapshot(listUrl: string): FeedSnapshot | null {
     if (snapshot.listUrl !== listUrl) return null;
     // 떠난 그 방문 기록 칸으로 돌아온 게 아니면(탭 바 '홈'처럼 새로 온 목록) 꺼내지 않는다 — 뒤로 올 때를 위해 남겨 둔다.
     if (!cameBackTo(snapshot)) return null;
-    sessionStorage.removeItem(FEED_SNAPSHOT_KEY);
-    if (Date.now() - snapshot.savedAt > FEED_SNAPSHOT_TTL_MS) return null;
     // 떠난 사이 차단을 바꿨으면(상세에서 글쓴이 · 댓글 작성자 차단) 남긴 목록에 그 회원 글이 있을 수 있다 — 새 목록으로.
-    if (readBlockChangedAt() > snapshot.savedAt) return null;
+    if (
+      Date.now() - snapshot.savedAt > FEED_SNAPSHOT_TTL_MS ||
+      readBlockChangedAt() > snapshot.savedAt
+    ) {
+      sessionStorage.removeItem(FEED_SNAPSHOT_KEY);
+      return null;
+    }
     return snapshot;
   } catch {
     return null;
@@ -441,7 +486,10 @@ export async function fetchFeedPage(
   page: number,
 ): Promise<PostList | null> {
   try {
-    const response = await bffFetch(feedPageUrl(listUrl, page));
+    // 멈춘 연결에서 불러오는 중이 끝나지 않게 15초가 넘으면 실패로 본다.
+    const response = await bffFetch(feedPageUrl(listUrl, page), {
+      signal: AbortSignal.timeout(15_000),
+    });
     if (!response.ok) return null;
 
     const body = (await response.json().catch(() => null)) as

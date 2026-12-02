@@ -73,8 +73,12 @@ async function fetchCommentPage(
 ): Promise<CommentListData | null> {
   const response = await bffFetch(
     `/api/community/comments?contentId=${contentId}&page=${page}&sort=${sort}`,
-    // 대댓글 더보기와 같은 이유 — 브라우저 캐시가 옛 페이지를 돌려주면 그 사이 달린 댓글이 안 보인다.
-    { cache: "no-store" },
+    {
+      // 대댓글 더보기와 같은 이유 — 브라우저 캐시가 옛 페이지를 돌려주면 그 사이 달린 댓글이 안 보인다.
+      cache: "no-store",
+      // 멈춘 연결에서 "불러오는 중"이 끝나지 않게 15초 뒤 실패로 본다.
+      signal: AbortSignal.timeout(15_000),
+    },
   ).catch(() => null);
 
   if (!response?.ok) return null;
