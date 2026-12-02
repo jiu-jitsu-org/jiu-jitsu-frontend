@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
 
@@ -110,6 +111,16 @@ const BODY_MAX_LENGTH = 3000;
 /** 제목 글자 수 범위(2~45). */
 const TITLE_MIN_LENGTH = 2;
 const TITLE_MAX_LENGTH = POST_TITLE_MAX_LENGTH;
+/**
+ * 화면에 아무것도 그리지 않는 글자 — 한글 채움 문자(ㅤ U+3164 · U+115F · U+1160 · U+FFA0), 폭 없는 공백·이음(U+200B~U+200F),
+ * 방향 제어(U+202A~U+202E), 단어 이음(U+2060~U+2064), BOM(U+FEFF), 소프트 하이픈(U+00AD). trim()이 못 지운다.
+ * 제목이 비었는지·짧은지 셀 때만 빼고 보낼 값은 원문 그대로다.
+ */
+const INVISIBLE_CHARS_PATTERN =
+  /[\u00AD\u115F\u1160\u3164\uFFA0\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+const subscribeNoop = () => () => {};
+const isClient = () => true;
+const isServer = () => false;
 /** 태그 최대 개수(정책). */
 const MAX_TAGS = 3;
 /** 태그 1개 최대 글자 수(정책). */
@@ -207,6 +218,11 @@ const SUBMIT_TOAST = {
   /** 서버가 금칙어로 거절했을 때(C0016, #504). 입력 · 사진은 그대로 둔다. */
   forbiddenWord: "사용할 수 없는 표현이 있어요",
 } as const;
+/**
+ * 고른 사진을 열어 보는 중에 등록을 눌렀을 때 대기 묶음 앞에 붙이는 표식 — 그때 묶음에 사진이 더 붙었으면 이어서
+ * 등록한다(하나도 못 붙었으면 사진이 바뀐 것으로 본다).
+ */
+const WAIT_PICKED = "picked:";
 /** 첨부 미리보기 썸네일 한 변(px, 정책 64×64). */
 const THUMBNAIL_SIZE = 64;
 /** 썸네일 컨테이너 높이(px) — 상하 여백 16 + 썸네일 64. 툴바 위에 고정. */
@@ -315,6 +331,10 @@ export function PostWriteScreen({
 }) {
   const router = useRouter();
   const toast = useToast();
+  // 서버가 그린 화면은 하이드레이션 전에도 보이지만 버튼은 아직 눌리지 않고, 앱은 그동안(PAGE_READY 전)
+  // 비상용 뒤로가기를 띄워 둔다. 이때 앱바 뒤로가기까지 그리면 위치가 달라 둘이 어긋나 겹쳐 보인다 — 알림함 앱바(#644)와
+  // 같은 규칙으로, 하이드레이션이 끝나 눌릴 수 있게 된 뒤에만 그린다.
+  const hydrated = useSyncExternalStore(subscribeNoop, isClient, isServer);
   const isEdit = edit !== undefined;
   const newPrefill = edit ? undefined : prefill;
   // 미리 채운 제목(#588 — 검색 0건의 '이 주제로 글쓰기'). 손대지 않은 채 닫으면 쓰던 글로 보지 않는다.
@@ -567,6 +587,8 @@ export function PostWriteScreen({
   // 삭제·수정으로 3개 미만이 되면 다시 열 수 있다.
   const isTagFull = tags.length >= MAX_TAGS;
   const tagLimitMessage = `태그는 최대 ${MAX_TAGS}개까지 추가할 수 있어요`;
+  const tagLengthMessage = `태그는 ${MAX_TAG_LENGTH}자까지 입력할 수 있어요`;
+  const tagCharsMessage = "태그는 한글·영문·숫자만 입력할 수 있어요";
   // 새로 확정된 태그 칩만 톡 튀어 들어온다(수정 화면의 기존 태그는 그대로).
   const tagPop = usePopInKeys(tags);
   // Backspace로 지운 태그는 상태에서 바로 빼고(개수·중복·전송 판정은 그대로), 그 자리에 줄어들며 사라지는
@@ -586,6 +608,7 @@ export function PostWriteScreen({
     attachments,
     remaining,
     isUploadSettled,
+    isDecoding,
     imageFileIdList,
     fileInputRef,
     cameraInputRef,
@@ -645,14 +668,15 @@ export function PostWriteScreen({
   // 필수 입력(카테고리·제목)이 하나라도 비어 있으면 등록/완료가 비활성처럼 보인다(정책). 본문은 선택이다(#589).
   // 한 글자라도 적히면 활성이고, 제목 최소 글자 수(2)는 비활성이 아니다 — "비어 있음"과 "짧음"을 구분하는 이유.
   // 비활성처럼 보여도 탭은 받아 빠진 항목을 토스트로 알린다(#303, findValidationError).
-  const hasRequiredInput = categoryId !== null && title.trim().length > 0;
-  // 그 외 잠금: 첨부 업로드 중/실패가 남아 있을 때(사진 정책 — 재시도 또는 ✕ 삭제 후 풀림)와 전송 중.
+  const hasRequiredInput = categoryId !== null && visibleLength(title) > 0;
+  // 그 외 잠금: 고른 사진을 열어 보는 중 · 첨부 업로드 중/실패가 남아 있을 때(사진 정책 — 재시도 또는 ✕ 삭제 후 풀림)와 전송 중.
   // 수정은 변경 사항이 없어도 비활성으로 시작해 내용이 바뀌면 활성(정책).
   const isSubmitLocked = edit
     ? submitting || !isDirty || !hasRequiredInput
     : !isUploadSettled || submitting || !hasRequiredInput;
   // 사진이 올라가는 중에 등록을 눌렀으면 다 올라간 순간 이어서 등록한다(#390) — 예전엔 조용히 무시해 여러 번 누르며 기다렸다.
   // 누른 때의 사진 묶음을 기억한다 — 기다리는 사이 사진을 지우거나 더했으면 이어서 등록하지 않는다.
+  // 고른 사진을 열어 보는 중에 눌렀으면 아직 그 사진이 묶음에 없어 WAIT_PICKED를 붙여 둔다.
   const submitAfterUploadRef = useRef<string | null>(null);
   // ✓ 버튼이 비활성처럼 보일지(#397). 작성은 늘 눌리는 모양 — 빠진 항목·업로드 대기는 탭하면 안내한다.
   // 수정은 바꾼 게 없을 때만 비활성 모양이다(저장할 것이 없다).
@@ -683,14 +707,16 @@ export function PostWriteScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const attachmentKey = attachments.map((item) => item.localId).join(",");
-  const hasUploadingImage = attachments.some(
-    (item) => item.status === "uploading",
-  );
+  const hasUploadingImage =
+    isDecoding || attachments.some((item) => item.status === "uploading");
   useEffect(() => {
     const waitingKey = submitAfterUploadRef.current;
     if (waitingKey === null || hasUploadingImage) return;
     submitAfterUploadRef.current = null;
-    if (waitingKey !== attachmentKey) {
+    const changed = waitingKey.startsWith(WAIT_PICKED)
+      ? waitingKey === WAIT_PICKED + attachmentKey
+      : waitingKey !== attachmentKey;
+    if (changed) {
       toast.show(SUBMIT_TOAST.uploadChanged, { tone: "info" });
     } else if (isUploadSettled) {
       logWriteStep("사진 업로드 대기 끝");
@@ -780,29 +806,33 @@ export function PostWriteScreen({
   }
 
   /**
-   * 태그 확정(붙여넣기처럼 여러 개가 한 번에 올 수 있다). 정규화 후 빈 값·중복은 조용히 무시, 개수/글자 수 초과는
-   * 토스트. 앞 토큰 확정이 뒤 토큰의 개수·중복 판정에 반영되도록 로컬 목록에 차례로 쌓는다(state는 렌더 전까지
+   * 태그 확정(붙여넣기처럼 여러 개가 한 번에 올 수 있다). 글자 수 초과는 입력 중과 같이 앞 12자만 남기고, 중복은 조용히
+   * 무시, 허용 글자가 하나도 없어 사라지는 토큰·개수 초과·글자 수 초과는 토스트. 앞 토큰 확정이 뒤 토큰의 개수·중복 판정에 반영되도록 로컬 목록에 차례로 쌓는다(state는 렌더 전까지
    * 그대로라 토큰마다 tags를 보면 3개를 넘겨 들어간다). 확정 뒤 목록을 돌려준다 — 등록 시 전송 목록으로 쓴다.
    * 수정 중이면 원래 자리에 넣고, 다음 "#" 입력칸은 방금 넣은 태그 바로 뒤에 이어진다.
+   * restMessage: 함께 남는 입력(붙여넣기의 마지막 토큰)의 안내 — 토스트가 연달아 두 번 뜨지 않게 하나만 띄운다.
    */
-  function addTags(raws: string[]): string[] {
+  function addTags(raws: string[], restMessage: string | null = null): string[] {
     let next = tags;
     let insertAt = editingTagIndex ?? tags.length;
     let message: string | null = null;
     for (const raw of raws) {
-      const name = normalizeTag(raw);
-      if (!name || next.includes(name)) continue;
-      if (next.length >= MAX_TAGS) {
-        message = tagLimitMessage;
+      const normalized = normalizeTag(raw);
+      if (!normalized) {
+        if (raw.trim()) message = tagCharsMessage;
         continue;
       }
-      if (name.length > MAX_TAG_LENGTH) {
-        message = `태그는 ${MAX_TAG_LENGTH}자까지 입력할 수 있어요`;
+      if (normalized.length > MAX_TAG_LENGTH) message = tagLengthMessage;
+      const name = normalized.slice(0, MAX_TAG_LENGTH);
+      if (next.includes(name)) continue;
+      if (next.length >= MAX_TAGS) {
+        message = tagLimitMessage;
         continue;
       }
       next = [...next.slice(0, insertAt), name, ...next.slice(insertAt)];
       insertAt += 1;
     }
+    message ??= restMessage;
     if (message) toast.show(message, { tone: "warning" });
     if (next !== tags) setTags(next);
     if (editingTagIndex !== null) setEditingTagIndex(insertAt);
@@ -815,24 +845,31 @@ export function PostWriteScreen({
     // keydown 대신 값 변화로 처리해 한글 조합(IME)·붙여넣기까지 안정적으로 분리한다.
     if (/\s/.test(value)) {
       const tokens = value.split(/\s+/);
-      const remainder = tokens.pop() ?? "";
-      addTags(tokens);
-      setTagInput(sanitizeTagInput(remainder));
+      const rest = sanitizeTagInput(tokens.pop() ?? "");
+      addTags(tokens, rest.message);
+      setTagInput(rest.value);
       return;
     }
-    setTagInput(sanitizeTagInput(value));
+    const rest = sanitizeTagInput(value);
+    if (rest.message) toast.show(rest.message, { tone: "warning" });
+    setTagInput(rest.value);
   }
 
-  /** 입력 단계 제한: 허용 문자 외(사용자가 직접 친 # 포함)는 지우고, 글자 수 초과는 잘라내며 토스트. */
-  function sanitizeTagInput(value: string): string {
+  /**
+   * 입력 단계 제한: 허용 문자 외(사용자가 직접 친 # 포함)는 지우고, 글자 수 초과는 잘라내며 안내를 돌려준다.
+   * 친 글자가 전부 지워져 입력칸이 비면(이모지만 등) 그 이유를 돌려준다 — 직접 친 #만은 조용히 지운다.
+   * 토스트는 부르는 쪽이 띄운다(붙여넣기에서 확정 안내와 겹치지 않게).
+   */
+  function sanitizeTagInput(value: string): {
+    value: string;
+    message: string | null;
+  } {
     const allowed = value.replace(TAG_DISALLOWED_PATTERN, "");
     if (allowed.length > MAX_TAG_LENGTH) {
-      toast.show(`태그는 ${MAX_TAG_LENGTH}자까지 입력할 수 있어요`, {
-        tone: "warning",
-      });
-      return allowed.slice(0, MAX_TAG_LENGTH);
+      return { value: allowed.slice(0, MAX_TAG_LENGTH), message: tagLengthMessage };
     }
-    return allowed;
+    const message = !allowed && value.replace(/#/g, "") ? tagCharsMessage : null;
+    return { value: allowed, message };
   }
 
   function handleTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -1138,7 +1175,7 @@ export function PostWriteScreen({
     if (categoryId === null) {
       return { field: "category", message: "카테고리를 선택해주세요" };
     }
-    if (title.trim().length === 0) {
+    if (visibleLength(title) === 0) {
       return { field: "title", message: "제목을 입력해주세요" };
     }
     if (isTitleShort(title)) {
@@ -1195,7 +1232,9 @@ export function PostWriteScreen({
     // 입력은 다 됐지만 사진이 아직 올라가는 중이면 알리고, 다 올라가면 이어서 등록한다(#390).
     if (!edit && !isUploadSettled) {
       if (hasUploadingImage) {
-        submitAfterUploadRef.current = attachmentKey;
+        submitAfterUploadRef.current = isDecoding
+          ? WAIT_PICKED + attachmentKey
+          : attachmentKey;
         toast.show(SUBMIT_TOAST.waitingUpload, { tone: "info" });
       } else {
         resetWriteTiming();
@@ -1381,15 +1420,17 @@ export function PostWriteScreen({
         className="items-start px-4"
         style={{ height: APP_BAR_HEIGHT }}
       >
-        <IconButton
-          variant="neutral"
-          size="s"
-          onClick={handleBack}
-          aria-label="뒤로 가기"
-          style={{ marginTop: APP_BAR_BUTTON_TOP }}
-        >
-          <BackArrowIcon size={24} />
-        </IconButton>
+        {hydrated ? (
+          <IconButton
+            variant="neutral"
+            size="s"
+            onClick={handleBack}
+            aria-label="뒤로 가기"
+            style={{ marginTop: APP_BAR_BUTTON_TOP }}
+          >
+            <BackArrowIcon size={24} />
+          </IconButton>
+        ) : null}
 
         {/* absolute의 top은 셸 패딩(safe-area) 안쪽이 아니라 셸 상단 기준이라 인셋을 더해야 상태바 아래로 온다. */}
         <h1
@@ -1571,8 +1612,10 @@ export function PostWriteScreen({
             TEXTFIELD_CARET_CLASS,
           )}
         />
+        {/* 짧다고 막힌 동안은 판정과 같은 기준(보이는 글자 수)으로 센다 — 원문으로 세면 공백 · 보이지 않는 글자 때문에
+            "3/45"인데 짧다고 빨갛게 보였다. 풀리면 다시 원문 길이(maxLength와 같은 기준)다. */}
         <CharCounter
-          length={title.length}
+          length={titleShort ? visibleLength(title) : title.length}
           max={TITLE_MAX_LENGTH}
           error={titleShort}
         />
@@ -1961,7 +2004,12 @@ export function PostWriteScreen({
 
 /** 제목 최소 글자 수 미달 — 등록 검사(findValidationError)와 카운터 오류 색(#251)이 같은 기준을 쓴다. */
 function isTitleShort(title: string): boolean {
-  return title.trim().length < TITLE_MIN_LENGTH;
+  return visibleLength(title) < TITLE_MIN_LENGTH;
+}
+
+/** 보이지 않는 글자(INVISIBLE_CHARS_PATTERN)와 앞뒤 공백을 뺀 글자 수 — 제목이 비었는지·짧은지의 기준. */
+function visibleLength(text: string): number {
+  return text.replace(INVISIBLE_CHARS_PATTERN, "").trim().length;
 }
 
 /**

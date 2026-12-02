@@ -24,6 +24,9 @@ export const MAX_IMAGES = 3;
 /** 첨부 한도 초과 안내(정책 문구). */
 const MAX_IMAGES_MESSAGE = `사진은 최대 ${MAX_IMAGES}장까지 첨부할 수 있어요`;
 
+/** 사진이 아니거나(문서·0바이트 등) 열 수 없는 파일을 골랐을 때 — 그 파일은 건너뛴다. */
+const NOT_IMAGE_MESSAGE = "사진만 올릴 수 있어요";
+
 /** 사진을 어디서 가져올지 — 글쓰기 사진 선택창(PhotoSourceSheet)의 두 항목. */
 export type PhotoSource = "album" | "camera";
 /** 재시도 반복 실패 안내(정책 문구). 첫 실패는 썸네일의 ↻만으로 알리고, 재시도가 또 실패했을 때만 띄운다. */
@@ -55,7 +58,7 @@ export type Attachment = {
   localId: string;
   /** 피커에서 고른 원본 File. 편집(크롭)은 항상 이 원본에서 다시 잘라내므로 이어 편집이 된다. */
   source: File;
-  /** 원본 픽셀 크기(EXIF 보정 후). 디코드 전/실패면 0 — 편집 불가·비율 판단 보류. */
+  /** 원본 픽셀 크기(EXIF 보정 후). 첨부 전에 읽어 둔다 — 읽지 못하는 파일은 첨부하지 않는다(addFiles). */
   sourceWidth: number;
   sourceHeight: number;
   /** 실제 업로드되는 File — 편집 전엔 원본과 동일, 완료 후엔 크롭본. 재시도도 이 파일을 올린다. */
@@ -124,7 +127,8 @@ function trackPhotoAttach(
  *   탭하면 네이티브 사진/카메라 피커를 띄우고, 고른 결과를 웹에 실제 File로 돌려준다.
  *   → 별도 네이티브 브릿지 없이 "네이티브 피커 UX + 웹이 바이트 보유"가 동시에 된다.
  * - 업로드는 고르는 즉시 장별로 시작한다(정책: 썸네일별 업로드 중/실패/완료 표시). 등록 버튼은
- *   전 장이 done일 때만 열리므로(`isUploadSettled`) 화면은 `imageFileIdList`를 그대로 전송하면 된다.
+ *   전 장이 done이고 고른 사진을 열어 보는 중(`isDecoding`)이 아닐 때만 열리므로(`isUploadSettled`) 화면은
+ *   `imageFileIdList`를 그대로 전송하면 된다.
  *
  * 화면은 `fileInputRef`(앨범)·`cameraInputRef`(촬영)를 숨겨진 input 둘에 연결하고 `onFileChange`를
  * 둘의 onChange에 건다. "사진" 버튼은 `ensureRoom()`으로 장수를 확인한 뒤 우리 선택창을 띄우고,
@@ -155,13 +159,19 @@ export function useImageAttachments() {
   useEffect(() => {
     attachmentsRef.current = attachments;
   }, [attachments]);
+  // 화면이 떠 있는지 — 고른 사진을 열어 보는 사이 닫히면 미리보기 URL을 만들거나 올리지 않는다(남은 URL이 회수되지 않는다).
+  const mountedRef = useRef(false);
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       attachmentsRef.current.forEach((item) =>
         URL.revokeObjectURL(item.preview),
       );
     };
   }, []);
+  // 고른 뒤 열어 보는(디코드로 사진인지 확인하는) 중인 장 수 — 그동안 등록하면 사진 없이 올라가므로 잠근다.
+  const [decodingCount, setDecodingCount] = useState(0);
 
   // 사진 묶음 기록(GA, #619) — 묶음의 장이 모두 끝나는 렌더에서 남긴다.
   const photoBatchesRef = useRef<PhotoBatch[]>([]);
@@ -186,8 +196,10 @@ export function useImageAttachments() {
 
   const remaining = MAX_IMAGES - attachments.length;
   const canAddMore = remaining > 0;
-  /** 모든 첨부가 done(업로드 중·실패 없음). 첨부가 없어도 true — 등록 버튼 조건의 단일 출처. */
-  const isUploadSettled = attachments.every((item) => item.status === "done");
+  const isDecoding = decodingCount > 0;
+  /** 모든 첨부가 done(업로드 중·실패 없음)이고 열어 보는 사진도 없음. 첨부가 없어도 true — 등록 버튼 조건의 단일 출처. */
+  const isUploadSettled =
+    !isDecoding && attachments.every((item) => item.status === "done");
   /** 표시 순서대로의 서버 imageId. isUploadSettled일 때만 완전하다. */
   const imageFileIdList = attachments.flatMap((item) =>
     item.imageId === undefined ? [] : [item.imageId],
@@ -269,28 +281,37 @@ export function useImageAttachments() {
       document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
-  /** 원본 크기를 읽어 채운다 — 비율 밖 경고·편집 가능 여부의 근거. 늦게 와도 patch가 흡수한다. */
-  const measureSource = useCallback(
-    async (localId: string, source: File) => {
-      const size = await readImageSize(source);
-      patch(localId, { sourceWidth: size.width, sourceHeight: size.height });
-    },
-    [patch],
-  );
-
   /**
    * 고른 파일들을 한도 내에서 첨부에 추가하고 즉시 장별 업로드를 시작한다.
+   * 사진(image/*)이 아니거나 열어 크기를 읽지 못하는 파일은 건너뛰고 안내한다 — 압축도 못 해 원본 그대로 올라가
+   * 깨진 사진이 되기 때문. 이때 읽은 원본 크기가 비율 밖 경고·편집 가능 여부의 근거다.
    * 남은 자리는 최신 목록(attachmentsRef)으로 센다 — 네이티브 선택 결과는 피커를 연 시점보다 늦게 도착한다.
    * method · notLoadedCount(앱 사진 선택에서 받지 못한 장)는 사진 묶음 기록(GA, #619)에 쓴다. 한 장도 못 받았으면
    * 바로 fail로 남기고, 자리가 없어 하나도 담지 않았으면(한도 토스트) 받아 올린 것이 아니라 남기지 않는다.
    */
   const addFiles = useCallback(
-    (
+    async (
       fileList: FileList | File[] | null,
       method: PhotoSource,
       notLoadedCount = 0,
     ) => {
-      const files = Array.from(fileList ?? []);
+      // 기다리기 전에 꺼내 둔다 — input은 onChange 직후 value를 비운다.
+      const picked = Array.from(fileList ?? []);
+      setDecodingCount((count) => count + picked.length);
+      const measured = await Promise.all(
+        picked.map(async (file) => ({
+          file,
+          size: file.type.startsWith("image/")
+            ? await readImageSize(file)
+            : { width: 0, height: 0 },
+        })),
+      );
+      if (!mountedRef.current) return;
+      setDecodingCount((count) => count - picked.length);
+      const files = measured.filter(({ size }) => size.width > 0);
+      if (files.length < picked.length) {
+        toast.show(NOT_IMAGE_MESSAGE, { tone: "warning" });
+      }
       if (files.length === 0) {
         // 앱 사진 선택에서 고른 사진을 하나도 못 받았으면 실패로 남긴다(취소는 0장 · 0실패라 남기지 않음).
         trackPhotoAttach(method, [], notLoadedCount);
@@ -307,11 +328,11 @@ export function useImageAttachments() {
         toast.show(MAX_IMAGES_MESSAGE, { tone: "warning" });
       }
 
-      const next: Attachment[] = files.slice(0, room).map((file) => ({
+      const next: Attachment[] = files.slice(0, room).map(({ file, size }) => ({
         localId: crypto.randomUUID(),
         source: file,
-        sourceWidth: 0,
-        sourceHeight: 0,
+        sourceWidth: size.width,
+        sourceHeight: size.height,
         file,
         preview: URL.createObjectURL(file),
         status: "uploading",
@@ -324,19 +345,18 @@ export function useImageAttachments() {
         notLoaded: notLoadedCount,
         seen: false,
       });
-      // 장별로 독립 실행 — 한 장 실패가 다른 장을 막지 않는다. 크기 읽기는 업로드와 병행.
+      // 장별로 독립 실행 — 한 장 실패가 다른 장을 막지 않는다.
       next.forEach((item) => {
-        void measureSource(item.localId, item.source);
         void startUpload(item.localId, item.file, item.uploadSeq, false);
       });
     },
-    [measureSource, startUpload, toast],
+    [startUpload, toast],
   );
 
   /** 숨겨진 file input의 onChange. 같은 파일 재선택도 발화되도록 value를 비운다. */
   const onFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      addFiles(
+      void addFiles(
         event.target.files,
         event.target === cameraInputRef.current ? "camera" : "album",
       );
@@ -376,7 +396,7 @@ export function useImageAttachments() {
         nativePickingRef.current = true;
         requestNativePhotos(limit)
           .then(({ files, failedCount }) => {
-            addFiles(files, "album", failedCount);
+            void addFiles(files, "album", failedCount);
             if (failedCount > 0)
               toast.show(photosNotLoadedMessage(failedCount), {
                 tone: "error",
@@ -495,6 +515,7 @@ export function useImageAttachments() {
     canAddMore,
     remaining,
     isUploadSettled,
+    isDecoding,
     imageFileIdList,
     fileInputRef: fileInputRef as RefObject<HTMLInputElement>,
     cameraInputRef: cameraInputRef as RefObject<HTMLInputElement>,
