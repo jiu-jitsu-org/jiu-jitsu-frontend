@@ -10,6 +10,7 @@ import {
 import type { CommentSort } from "@/features/community/domain/post";
 import { useOnBlockChange } from "@/features/community/presentation/block-change-watcher";
 import { CommentItem } from "@/features/community/presentation/comment-item";
+import { CommentMoreButton } from "@/features/community/presentation/comment-more-button";
 import {
   useOnCommentRefresh,
   useRefreshDetail,
@@ -24,13 +25,6 @@ import {
 import { useRetryWhenOnline } from "@/features/community/presentation/connection-lost";
 import { track } from "@/shared/lib/analytics";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
-
-/** 버튼 자리를 유지한 채 문구만 바꾼다 — 대댓글 더보기(CommentReplies)와 같은 문구 · 같은 동작. */
-const MORE_BUTTON_LABEL = {
-  idle: "댓글 더보기",
-  loading: "불러오는 중",
-  error: "다시 시도",
-} as const;
 
 type ExtraPagesState = {
   /** 이 상태가 어떤 목록 위에 쌓인 것인지 — 글이나 정렬이 바뀌면 통째로 버린다. */
@@ -236,7 +230,7 @@ export function CommentList({
     setState((prev) => {
       // 받는 사이 글·정렬이 바뀌었으면 버린다.
       if (prev.signature !== requestSignature) return prev;
-      // 실패해도 지금까지 받은 것은 남긴다 — 버튼만 "다시 시도"로 바뀐다.
+      // 실패해도 지금까지 받은 것은 남긴다 — 버튼만 안내와 "다시 시도"로 바뀐다.
       if (!result) return { ...prev, status: "error" };
       return {
         ...prev,
@@ -384,17 +378,16 @@ export function CommentList({
       </ul>
 
       {hasMore ? (
-        // 대댓글 더보기와 같은 글자 버튼(Body M · comment-replies-text · 높이 19 · 눌림 투명도).
+        // 대댓글 더보기와 같은 글자 버튼(CommentMoreButton).
         // 글자는 댓글 본문 왼쪽(벨트 아바타 32 + 간격 4 = 36, pl-9)에 맞춘다 — 대댓글 더보기가 대댓글 쪽에 붙듯.
-        // 실패하면 "다시 시도"로 바뀌고 다시 누르면 같은 페이지를 다시 받는다.
-        <button
-          type="button"
-          onClick={() => void loadMore()}
-          disabled={current.status === "loading"}
-          className="flex h-[19px] items-center self-start pl-9 text-body-m text-comment-replies-text motion-safe:transition-opacity motion-safe:duration-150 active:opacity-60"
-        >
-          {MORE_BUTTON_LABEL[current.status]}
-        </button>
+        // 실패하면 안내와 "다시 시도"로 바뀌고 다시 누르면 같은 페이지를 다시 받는다.
+        <CommentMoreButton
+          label="댓글 더보기"
+          status={current.status === "error" ? "failed" : current.status}
+          failedMessage="댓글을 더 불러오지 못했어요"
+          onLoad={() => void loadMore()}
+          className="pl-9"
+        />
       ) : null}
     </div>
   );
