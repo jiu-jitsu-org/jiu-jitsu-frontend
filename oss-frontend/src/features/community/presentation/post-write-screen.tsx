@@ -1420,15 +1420,15 @@ export function PostWriteScreen({
         className="items-start px-4"
         style={{ height: APP_BAR_HEIGHT }}
       >
-        {/* 누르는 자리만 사방 4씩 넓혀 44를 만든다(보이는 36은 그대로). */}
+        {/* 뒤로가기는 글 상세·검색·앱 비상 뒤로가기와 같은 모양·가로 자리 — 바탕 없는 꺾쇠 24, 버튼 40을 좌 8에
+            (셸 좌 16에서 -8) 두어 꺾쇠가 x 16에 온다. 세로는 등록 버튼(36)과 가운데를 맞춰 2 위에서 시작한다.
+            누르는 자리만 사방 2씩 넓혀 44. */}
         {hydrated ? (
           <IconButton
-            variant="neutral"
-            size="s"
             onClick={handleBack}
             aria-label="뒤로 가기"
-            style={{ marginTop: APP_BAR_BUTTON_TOP }}
-            className="relative before:absolute before:-inset-1 before:content-['']"
+            style={{ marginTop: APP_BAR_BUTTON_TOP - 2 }}
+            className="relative -ml-2 before:absolute before:-inset-0.5 before:content-['']"
           >
             <BackArrowIcon size={24} />
           </IconButton>

@@ -6,7 +6,7 @@ import { AppBarShell } from "@/features/community/presentation/app-bar-shell";
 import { closeDetail } from "@/features/community/presentation/close-detail";
 import { Button } from "@/shared/ui/button";
 import { IconButton } from "@/shared/ui/icon-button";
-import { ChevronLeftIcon } from "@/shared/ui/icons";
+import { BackArrowIcon } from "@/shared/ui/icons";
 
 const subscribeNoop = () => () => {};
 const isClient = () => true;
@@ -33,7 +33,7 @@ export function InboxAppBar({
   onMarkAllRead?: () => void;
   /**
    * 로딩 스켈레톤은 뒤로가기를 그리지 않는다 — 앱은 그동안 자기 비상용 뒤로가기(좌 8 · 40)를 띄워,
-   * 위치가 다른 이 버튼(좌 16 · 36)까지 있으면 둘이 어긋나 겹쳐 보인다(#452). 웹 단독은 브라우저 뒤로가기가 있다.
+   * 이 버튼까지 있으면 두 개가 겹쳐 그려진다(#452). 웹 단독은 브라우저 뒤로가기가 있다.
    */
   showBack?: boolean;
 }) {
@@ -44,18 +44,17 @@ export function InboxAppBar({
 
   return (
     <AppBarShell className="h-10 items-start px-4 pt-[calc(var(--safe-area-top)+12px)]">
-      {/* 좌측 뒤로가기 — 보이는 둥근 사각 36, 누르는 자리만 위아래 4씩 넓혀 44. */}
+      {/* 좌측 뒤로가기 — 글 상세·검색·글쓰기·앱 비상 뒤로가기와 같은 모양·가로 자리: 바탕 없는 꺾쇠 24, 버튼 40을
+          좌 8에(셸 좌 16에서 -8) 두어 꺾쇠가 x 16에 온다. 세로는 '모두 읽음'(36)과 가운데를 맞춰 2 위로(-mt-0.5).
+          누르는 자리만 사방 2씩 넓혀 44. */}
       {showBack && hydrated ? (
         <IconButton
-          // 뒤로 가기는 회색 — 옆 파란 '모두 읽음'보다 눈에 덜 띄게(글쓰기 앱바와 같은 규칙).
-          variant="neutral"
-          size="s"
           data-ga="back"
           onClick={closeDetail}
           aria-label="뒤로 가기"
-          className="relative before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
+          className="relative -ml-2 -mt-0.5 before:absolute before:-inset-0.5 before:content-['']"
         >
-          <ChevronLeftIcon size={20} />
+          <BackArrowIcon size={24} />
         </IconButton>
       ) : null}
 

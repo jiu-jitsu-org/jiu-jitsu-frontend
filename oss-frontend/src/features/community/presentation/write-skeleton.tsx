@@ -27,7 +27,7 @@ function pulseDelay(order: number): CSSProperties {
  * 자기 스켈레톤이 없으면 루트 loading(메인 피드 — 먹색 판 · 회색 바탕 · 앱바 없음)이 대신 떠서,
  * 폼이 오면 화면이 통째로 바뀌었다. 흰 바탕 · 같은 규격의 앱바(52) · 카테고리 칩 줄 · 제목 · 본문 자리를
  * 실제 폼과 같은 위치에 둔다. 뒤로가기는 그리지 않는다 — 앱은 그동안 자기 비상용 뒤로가기(좌 8 · 40)를 띄워,
- * 위치가 다른 글쓰기 뒤로가기(좌 16 · 36)까지 있으면 둘이 어긋나 겹쳐 보인다. 웹 단독은 브라우저 뒤로가기가 있다.
+ * 글쓰기 뒤로가기까지 있으면 두 개가 겹쳐 그려진다. 웹 단독은 브라우저 뒤로가기가 있다.
  * 등록 · 완료 버튼은 같은 모양으로 그려 두기만 한다(누를 것이 없다) — 비우면 폼이 올 때 버튼이 새로 생긴다.
  */
 export function WriteSkeleton({
@@ -48,13 +48,13 @@ export function WriteSkeleton({
         style={{ height: APP_BAR_HEIGHT }}
       >
         {showBack ? (
+          // 글쓰기 앱바 뒤로가기와 같은 모양 · 자리(바탕 없는 꺾쇠, 버튼 40을 좌 8에, 등록 버튼과 세로 가운데).
           <IconButton
-            variant="neutral"
-            size="s"
             data-ga="back"
             onClick={closeDetail}
             aria-label="뒤로 가기"
-            style={{ marginTop: APP_BAR_BUTTON_TOP }}
+            style={{ marginTop: APP_BAR_BUTTON_TOP - 2 }}
+            className="-ml-2"
           >
             <BackArrowIcon size={24} />
           </IconButton>
