@@ -48,7 +48,7 @@ export function InboxItem({
  * 상자 32 · 아이콘 18 — 꽉 찬 아이콘은 선 아이콘보다 무거워 보여 36·20에서 한 단계 줄였다.
  */
 export const INBOX_ICON_TONE = {
-  comment: "bg-[var(--blue-50)] text-interactive-primary",
+  comment: "bg-surface-primary-subtle text-interactive-primary",
   like: "bg-[var(--red-balance-50)] text-reaction-bar-active-like-icon",
   competition:
     "bg-[color-mix(in_srgb,var(--orange-500)_12%,var(--bw-true-white))] text-[var(--orange-500)]",
@@ -97,7 +97,7 @@ export function InboxItemShell({
         "relative flex w-full items-start gap-3 px-4 py-4 text-left",
         isRead
           ? "bg-[var(--bw-true-white)]"
-          : "bg-[color-mix(in_srgb,var(--blue-50)_55%,var(--bw-true-white))]",
+          : "bg-[color-mix(in_srgb,var(--surface-primary-subtle)_55%,var(--bw-true-white))]",
       )}
     >
       <span
@@ -111,7 +111,7 @@ export function InboxItemShell({
 
       <span className="min-w-0 flex-1">
         {/* 타이틀은 두 줄까지 — 대회 이름이 들어간 서버 문구처럼 길면 한 줄 말줄임으로는 뜻이 잘린다.
-            시간은 첫 줄 오른쪽에 붙는다(items-start + 첫 줄 높이 24에 맞춘 위 여백 4). */}
+            시간은 첫 줄 오른쪽에 붙는다(items-start + 첫 줄 높이 24에 맞춘 위 여백 4). 색은 홈 카드 · 댓글 시간과 같은 date-text. */}
         <span className="flex items-start gap-2">
           <button
             type="button"
@@ -122,7 +122,7 @@ export function InboxItemShell({
             {title}
             {isRead ? null : <span className="sr-only">, 안 읽음</span>}
           </button>
-          <span className="mt-1 shrink-0 text-label-m font-normal text-text-disabled">
+          <span className="mt-1 shrink-0 text-label-m font-normal text-feed-card-header-date-text">
             <RelativeTime iso={createdAt} />
           </span>
         </span>

@@ -10,13 +10,12 @@ import { BellIcon } from "@/shared/ui/icons";
  * 공용 EmptyState(제목 Body M)를 쓰지 않는 이유: 디자인이 아이콘을 얹고 제목도 한 단계 크다.
  * 세로 위치는 뷰포트 30% 지점(디자인 확인 — 유지).
  *
- * 아이콘 박스 배경 #E5F4FF는 디자인 지정값이다 — 대응 토큰이 없다(가장 가까운 Blue/50은 #E6F5FF).
  * 종 아이콘: 디자인 SVG(32)는 BellIcon(24)을 그대로 키운 모양 · 선 두께라 BellIcon을 32로 쓴다.
  */
 export function InboxEmptyState() {
   return (
     <div className="flex flex-col items-center px-4 pt-[30vh] text-center">
-      <span className="inline-flex size-16 items-center justify-center rounded-20 bg-[#E5F4FF] text-interactive-primary">
+      <span className="inline-flex size-16 items-center justify-center rounded-20 bg-surface-primary-subtle text-interactive-primary">
         <BellIcon size={32} />
       </span>
       <p className="mt-5 text-title-3 font-semibold text-text-primary">

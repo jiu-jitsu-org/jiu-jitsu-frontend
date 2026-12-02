@@ -476,7 +476,7 @@ export function FeedCardBody({
 
   // 제목은 목록에서 글마다 하나뿐인 제목줄이라 h2로 둔다(모양은 그대로). 누를 수 있으면 h2 안에 버튼을 둔다.
   const titleTextClass =
-    "line-clamp-2 text-left text-[18px] leading-6 font-bold wrap-anywhere text-feed-card-body-title-text";
+    "line-clamp-2 text-left text-[18px] leading-6 font-bold wrap-anywhere break-keep text-feed-card-body-title-text";
   const renderTitle = (className: string) =>
     onPress ? (
       <h2 className={className}>
@@ -527,7 +527,7 @@ export function FeedCardBody({
         <p
           ref={bodyRef}
           className={cn(
-            "mt-1 whitespace-pre-wrap wrap-anywhere text-base leading-6 font-normal text-feed-card-body-text",
+            "mt-1 whitespace-pre-wrap wrap-anywhere break-keep text-base leading-6 font-normal text-feed-card-body-text",
             !expanded && "line-clamp-3",
           )}
         >

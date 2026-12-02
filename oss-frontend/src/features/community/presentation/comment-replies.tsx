@@ -412,14 +412,14 @@ export function CommentReplies({
   if (items.length === 0 && !hasMore) return null;
 
   const moreButton = hasMore ? (
-    // 글자는 대댓글 본문 왼쪽에 맞춘다 → 아바타 24 + gap 4 = 28 들여쓰기(pl-7).
+    // 글자는 대댓글 본문 왼쪽에 맞춘다 → 벨트 아바타 32 + gap 4 = 36 들여쓰기(pl-9).
     // 모양 · 실패 안내는 댓글 더보기와 같다(CommentMoreButton).
     <CommentMoreButton
       label={loadsEarlier ? "이전 대댓글 더보기" : "대댓글 더보기"}
       status={current.status}
       failedMessage="대댓글을 더 불러오지 못했어요"
       onLoad={() => void loadNextPage()}
-      className="pl-7"
+      className="pl-9"
     />
   ) : null;
 

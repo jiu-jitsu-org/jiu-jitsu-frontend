@@ -27,7 +27,7 @@ export function PostSearchEmpty({ keyword }: { keyword: string }) {
     <EmptyState
       title={`'${preview}' 글이 아직 없어요`}
       action={{ label: "이 주제로 글쓰기", onClick: openWrite }}
-      className="pt-[35vh] wrap-anywhere"
+      className="pt-[35vh] wrap-anywhere break-keep"
     />
   );
 }
