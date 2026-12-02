@@ -22,7 +22,7 @@ import { NativePageReady } from "@/shared/lib/native-bridge";
  * 분기 (내 커뮤니티 활동과 같은 방식):
  * - guest: 로그인 전용 API를 부르지 않고 안내만. 로그인하면 SSR을 다시 돌린다(RefreshOnLogin).
  * - session-expired: 네이티브 갱신 후 SSR 재실행(SessionExpiredRecovery).
- * - error: 메인 피드 에러 화면(재시도 = router.refresh).
+ * - error: 메인 피드 에러 화면(다시 시도 = 연결 확인 뒤 서버 렌더 다시, useCheckedRefresh).
  * 목록이 없는 분기도 앱바는 그린다(뒤로가기가 있어야 빠져나갈 수 있다) — "모두 읽음"은 비활성.
  *
  * 바탕은 True White — 읽은 셀이 흰 바탕이라 화면 바탕도 같은 흰색이다(안 읽은 셀만 연한 파랑).
