@@ -16,7 +16,7 @@ import {
 import { Button } from "@/shared/ui/button";
 
 /**
- * 상세(게시글 · 밸런스 게임) 조회 실패 상태 — 안내 문구 + 재시도 버튼(화면 중앙).
+ * 상세(게시글 · 밸런스 게임) 조회 실패 상태 — 안내 문구 + 다시 시도 버튼(화면 중앙).
  *
  * 모양 · 등장 · 재시도 방식은 메인 피드의 FeedErrorState와 같다. 그것을 그대로 쓰지 않는 이유는
  * 문구가 고정("잠시 문제가 생겼어요")이라 무엇을 못 불러왔는지 말할 수 없어서다.
@@ -63,7 +63,7 @@ export function DetailErrorState({
           if (navigator.onLine) refresh();
         }}
       >
-        재시도
+        다시 시도
       </Button>
     </div>
   );

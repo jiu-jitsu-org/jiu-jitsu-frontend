@@ -390,7 +390,7 @@ export function CommentInputBar({
             onClick={guard(() => {}, "comment", "")}
             className="flex-1 rounded-[24px] bg-comment-input-bar-bg px-4 py-[10px] text-left text-body-s text-comment-input-bar-placeholder"
           >
-            로그인 후 이용해주세요.
+            로그인 후 쓸 수 있어요.
           </button>
         ) : (
           <textarea
@@ -406,7 +406,7 @@ export function CommentInputBar({
             onChange={(event) => setValue(event.target.value)}
             aria-label={target ? "답글" : "댓글"}
             aria-describedby={target ? replyTargetId : undefined}
-            placeholder="댓글을 입력해주세요."
+            placeholder="댓글을 입력해 주세요."
             className="max-h-[125px] flex-1 resize-none overflow-y-auto rounded-[24px] bg-comment-input-bar-bg px-4 py-[10px] text-body-s text-comment-input-bar-text outline-none placeholder:text-comment-input-bar-placeholder"
           />
         )}

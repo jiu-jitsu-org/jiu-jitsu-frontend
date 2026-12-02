@@ -30,7 +30,7 @@ const NOT_IMAGE_MESSAGE = "사진만 올릴 수 있어요";
 /** 사진을 어디서 가져올지 — 글쓰기 사진 선택창(PhotoSourceSheet)의 두 항목. */
 export type PhotoSource = "album" | "camera";
 /** 재시도 반복 실패 안내(정책 문구). 첫 실패는 썸네일의 ↻만으로 알리고, 재시도가 또 실패했을 때만 띄운다. */
-const RETRY_FAILED_MESSAGE = "업로드하지 못했어요. 잠시 후 다시 시도해주세요";
+const RETRY_FAILED_MESSAGE = "업로드하지 못했어요. 잠시 후 다시 시도해 주세요";
 /** 앱 사진 선택에서 골랐지만 받지 못한 장이 있을 때(#264 후속). */
 const photosNotLoadedMessage = (count: number) =>
   `사진 ${count}장을 불러오지 못했어요`;

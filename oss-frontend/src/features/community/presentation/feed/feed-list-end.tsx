@@ -8,7 +8,7 @@ import { cn } from "@/shared/lib/cn";
  * 색상은 `feed-card-end-*` 토큰만 사용한다(하드코딩 색상 없음).
  */
 export function FeedListEnd({
-  message = "여기가 끝이에요, 오쓰!",
+  message = "여기가 끝이에요, 오스!",
   className,
 }: {
   /** 표시 문구. 기본값은 피드 종료 안내. */

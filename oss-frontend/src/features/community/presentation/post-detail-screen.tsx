@@ -64,7 +64,7 @@ export async function PostDetailScreen({
         error={{ status: result.status, code: result.code, contentType: "post" }}
         fallback={
           <DetailErrorState
-            title="게시글을 불러오지 못했습니다."
+            title="게시글을 불러오지 못했어요."
             error={{ status: result.status, code: result.code, contentType: "post" }}
           />
         }

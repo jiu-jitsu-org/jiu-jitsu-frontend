@@ -230,10 +230,10 @@ export function CommentMenu({
   }
 
   const items = isOwner
-    ? [{ label: "삭제", ga: "menu_delete", onSelect: () => void handleDelete() }]
+    ? [{ label: "삭제하기", ga: "menu_delete", onSelect: () => void handleDelete() }]
     : [
-        { label: "차단", ga: "menu_block", onSelect: () => void handleBlock() },
-        { label: "신고", ga: "menu_report", onSelect: () => void handleReport() },
+        { label: "차단하기", ga: "menu_block", onSelect: () => void handleBlock() },
+        { label: "신고하기", ga: "menu_report", onSelect: () => void handleReport() },
       ];
 
   if (externalBrowser || guest) {

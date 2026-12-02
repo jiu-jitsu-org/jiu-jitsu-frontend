@@ -202,13 +202,13 @@ const EDIT_PHOTO_UNAVAILABLE_MESSAGE = "수정 시 사진은 추가할 수 없�
 /** 등록·수정 결과 토스트(기획 2026-09-28, #157). */
 const SUBMIT_TOAST = {
   editDone: "게시글을 수정했어요",
-  editFailed: "수정하지 못했어요. 잠시 후 다시 시도해주세요",
+  editFailed: "수정하지 못했어요. 잠시 후 다시 시도해 주세요",
   createDone: "게시글을 등록했어요",
-  createFailed: "등록하지 못했어요. 잠시 후 다시 시도해주세요",
+  createFailed: "등록하지 못했어요. 잠시 후 다시 시도해 주세요",
   /** 수정하는 사이 글이 지워졌을 때 — 상세 · 수정 화면 진입의 없는 글 안내(PostDetailGone)와 같은 문구. */
   editGone: "삭제된 게시글이에요",
   /** 첨부 이미지가 서버에서 만료(C0000)돼 썸네일을 ↻로 되돌렸을 때(#147). FIXME: 기획 문구 확정 전 임시 문구. */
-  createImageExpired: "사진을 다시 올려주세요",
+  createImageExpired: "사진을 다시 올려 주세요",
   /** 사진이 올라가는 중에 등록을 눌렀을 때(#390) — 다 올라가면 이어서 등록한다. */
   waitingUpload: "사진을 올리는 중이에요. 다 올라가면 바로 등록할게요",
   /** 못 올린 사진이 남아 등록할 수 없을 때(#390). */
@@ -1173,15 +1173,15 @@ export function PostWriteScreen({
     message: string;
   } | null {
     if (categoryId === null) {
-      return { field: "category", message: "카테고리를 선택해주세요" };
+      return { field: "category", message: "카테고리를 선택해 주세요" };
     }
     if (visibleLength(title) === 0) {
-      return { field: "title", message: "제목을 입력해주세요" };
+      return { field: "title", message: "제목을 입력해 주세요" };
     }
     if (isTitleShort(title)) {
       return {
         field: "title_short",
-        message: `제목을 ${TITLE_MIN_LENGTH}자 이상 입력해주세요`,
+        message: `제목을 ${TITLE_MIN_LENGTH}자 이상 입력해 주세요`,
       };
     }
     return null;
@@ -1605,7 +1605,7 @@ export function PostWriteScreen({
           }
           maxLength={TITLE_MAX_LENGTH}
           rows={1}
-          placeholder="제목을 입력해주세요"
+          placeholder="제목을 입력해 주세요"
           aria-label="제목"
           className={cn(
             "mt-6 w-full shrink-0 resize-none overflow-hidden text-display-1 outline-none",
@@ -1637,7 +1637,7 @@ export function PostWriteScreen({
           maxLength={BODY_MAX_LENGTH}
           rows={1}
           // 내용은 선택(#589)이지만 안내 문구는 제목 칸과 같은 어미로 맞춘다(제목만으로 등록 가능).
-          placeholder="내용을 입력해주세요"
+          placeholder="내용을 입력해 주세요"
           aria-label="내용 (선택)"
           className={cn(
             "mt-6 w-full shrink-0 resize-none overflow-hidden text-title-1 outline-none",
@@ -1719,8 +1719,8 @@ export function PostWriteScreen({
         >
           <InfoIcon size={NOTICE_ICON_SIZE} className="shrink-0" />
           <span>
-            <span className="underline">커뮤니티 제한 사항</span> 위반 시
-            삭제될 수 있습니다.
+            <span className="underline">커뮤니티 제한 사항</span>을 어기면
+            삭제될 수 있어요.
           </span>
         </p>
       </main>

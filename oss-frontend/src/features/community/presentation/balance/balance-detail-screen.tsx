@@ -58,7 +58,7 @@ export async function BalanceDetailScreen({
         }}
         fallback={
           <DetailErrorState
-            title="밸런스 게임을 불러오지 못했습니다."
+            title="밸런스 게임을 불러오지 못했어요."
             error={{
               status: result.status,
               code: result.code,

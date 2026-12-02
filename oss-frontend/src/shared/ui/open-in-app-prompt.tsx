@@ -55,8 +55,7 @@ type OpenInAppPromptContextValue = {
 const OpenInAppPromptContext =
   createContext<OpenInAppPromptContextValue | null>(null);
 
-const DEFAULT_MESSAGE =
-  "로그인이 필요한 기능이에요. OSS 앱에서 로그인 후 이용할 수 있어요.";
+const DEFAULT_MESSAGE = "OSS 앱에서 로그인 후 이용할 수 있어요.";
 
 /** 페이드 아웃이 끝난 뒤 언마운트(ConfirmDialog와 같은 전환 시간). */
 const DIALOG_FADE_MS = 200;

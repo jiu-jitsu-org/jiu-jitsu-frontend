@@ -17,7 +17,7 @@ import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 
 /**
- * 메인 피드 조회 실패 상태 — 안내 문구 + 재시도 버튼(화면 중앙).
+ * 메인 피드 조회 실패 상태 — 안내 문구 + 다시 시도 버튼(화면 중앙).
  *
  * 목록 조회는 Server Component가 하므로 다시 시도는 해당 라우트를
  * 다시 렌더시킨다. 조회가 세션 쿠키(readSessionToken)에 의존해 동적이라 refresh가
@@ -80,7 +80,7 @@ export function FeedErrorState({
           if (navigator.onLine) retry();
         }}
       >
-        재시도
+        다시 시도
       </Button>
     </div>
   );

@@ -8,6 +8,10 @@ import {
   isNativeBridgeAvailable,
   openNativeSubview,
 } from "@/shared/lib/native-bridge";
+import { useOpenInAppPrompt } from "@/shared/ui";
+
+/** 외부 브라우저 비로그인 안내 — 좋아요("좋아요는 OSS 앱에서 로그인 후 누를 수 있어요.")와 같은 틀. */
+const WRITE_LOGIN_MESSAGE = "글쓰기는 OSS 앱에서 로그인 후 할 수 있어요.";
 
 /** 게시글 작성 웹 경로. */
 const POST_WRITE_PATH = "/community/write";
@@ -22,7 +26,8 @@ const POST_WRITE_PATH = "/community/write";
  *
  * 진입은 로그인 상태에서만 허용한다(requireAuth). 비로그인이면 화면을 이동하지 않고
  * 네이티브에 AUTH_LOGIN_PROMPT('로그인 요청' 안내 알럿)만 띄운다. 로그인 성공 시
- * 보관된 열기 행위가 자동 복귀돼 작성 화면으로 진입한다.
+ * 보관된 열기 행위가 자동 복귀돼 작성 화면으로 진입한다. 네이티브가 없는 외부 브라우저는
+ * 글쓰기 문구를 실은 '앱에서 계속하기' 창을 띄운다(requireAuth가 띄우는 기본 문구 대신).
  *
  * 닫기(등록/취소)는 작성 화면의 closeScreen이 CLOSE_SUBVIEW로 pop해 짝을 맞춘다.
  *
@@ -49,10 +54,15 @@ export function useOpenPostWrite({
   from?: ScreenFrom;
 } = {}) {
   const router = useRouter();
-  const { requireAuth } = useAuth();
+  const { status, requireAuth } = useAuth();
+  const openInApp = useOpenInAppPrompt();
   const basePath = postWritePath({ competitionId, categoryId, topic, title });
 
   return () => {
+    if (status !== "authenticated" && !isNativeBridgeAvailable()) {
+      openInApp.prompt({ message: WRITE_LOGIN_MESSAGE, reason: "write" });
+      return;
+    }
     requireAuth(
       () => {
         const path = entryPath(basePath, from);
