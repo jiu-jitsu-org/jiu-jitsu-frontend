@@ -81,9 +81,20 @@ const CORNER_CLIP = "[clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)]
  * 진영 블록 너비는 --corner-w 하나로 정한다 — 블록과 인트로 색 판(fill-retract)이 같은 값을 읽는다.
  */
 const ROW_SIZE: Record<BalanceOptionState, string> = {
-  default: "min-h-[76px] [--corner-w:100px]",
-  selected: "min-h-[84px] [--corner-w:100px]",
-  unselected: "min-h-[56px] [--corner-w:80px]",
+  default: "min-h-[76px] [--corner-w:var(--corner-base)]",
+  selected: "min-h-[84px] [--corner-w:var(--corner-base)]",
+  unselected: "min-h-[56px] [--corner-w:calc(var(--corner-base)*0.8)]",
+};
+
+/**
+ * 투표 전 진영 블록 폭(--corner-base)과 상세 점수 칸 폭. 390 아래(360·375)에서는 블록 100 → 80, 상세 점수 칸 64 → 56으로
+ * 줄인다 — 그대로면 문구 칸이 104px뿐이라 '평생 검은도복만 입기' 같은 문구가 세 줄로 꺾이고 두 줄 높이가 어긋난다.
+ * 80은 밀려난 줄이 원래 쓰던 폭이라 새 크기가 아니다. 390 이상은 그대로다.
+ */
+const ROW_BASE = "[--corner-base:100px] max-[389px]:[--corner-base:80px]";
+const SCORE_WIDTH = {
+  detail: "[--score-w:64px] max-[389px]:[--score-w:56px]",
+  feed: "[--score-w:40px]",
 };
 
 /**
@@ -97,13 +108,13 @@ const OPTION_TEXT: Record<BalanceOptionState, string> = {
 
 /**
  * 문구의 줄바꿈 폭 — 진영 블록 폭이 아니라 줄 전체 폭에서 바로 계산한다. 블록이 움직이는 동안 문구 칸 폭이 변해도
- * 줄바꿈은 그대로라, 줄어드는 도중에 끊기는 자리가 바뀌며 튀지 않는다. 128 = 투표 전 블록(100) + 문구 좌우 여백(28).
+ * 줄바꿈은 그대로라, 줄어드는 도중에 끊기는 자리가 바뀌며 튀지 않는다. 투표 전 블록(--corner-base) + 문구 좌우 여백(28)을 뺀다.
  * 밀려난 줄의 0.8889는 글자 크기 비율(16/18)이다 — 글자가 작아진 만큼 폭도 줄여 끊기는 자리를 고르기 전과 맞춘다.
  */
 const TEXT_WRAP_WIDTH: Record<BalanceOptionState, string> = {
-  default: "w-[calc(100cqw-128px-var(--score-w))]",
-  selected: "w-[calc(100cqw-128px-var(--score-w))]",
-  unselected: "w-[calc((100cqw-128px-var(--score-w))*0.8889)]",
+  default: "w-[calc(100cqw-var(--corner-base)-28px-var(--score-w))]",
+  selected: "w-[calc(100cqw-var(--corner-base)-28px-var(--score-w))]",
+  unselected: "w-[calc((100cqw-var(--corner-base)-28px-var(--score-w))*0.8889)]",
 };
 
 /**
@@ -459,7 +470,8 @@ function BoardRow({
           // @container: 문구의 줄바꿈 폭(TEXT_WRAP_WIDTH)이 줄 폭을 읽는다.
           "@container relative flex w-full items-stretch rounded-2xl text-left",
           // 점수 칸 폭 — 상세는 득표율이 뜨는 폭을 투표 전에도 잡아 둔다. 고르는 순간 문구 폭이 줄어 다시 끊기지 않게.
-          detail ? "[--score-w:64px]" : "[--score-w:40px]",
+          detail ? SCORE_WIDTH.detail : SCORE_WIDTH.feed,
+          ROW_BASE,
           ROW_SIZE[state],
           // 바탕은 늘 판 위에 한 단 뜬 면(흰 9%). 고르면 그 위로 진영 색이 왼쪽부터 차오른다(아래 차오름 면).
           palette.row,
@@ -608,7 +620,7 @@ function BoardRow({
             "relative flex w-(--score-w) shrink-0 items-center justify-end",
           )}
         >
-          <span className={cn("flex items-center justify-center pr-2", result ? "w-16" : "w-10")}>
+          <span className={cn("flex items-center justify-center pr-2", result ? (detail ? "w-16 max-[389px]:w-14" : "w-16") : "w-10")}>
             <span className={cn("flex flex-col items-center gap-1", intro.letter?.[key])}>
               {/*
                 내 선택(#681) — 끝난 판에서 내가 고른 줄의 득표율 위에 흰 채운 칩. 마감 뒤 결과를 보러 온 사람이 가장 먼저
