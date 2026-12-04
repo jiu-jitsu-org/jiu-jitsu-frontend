@@ -349,9 +349,13 @@ export type TopGlassPayload = {
   active: boolean;
 };
 
-/** `CONTENT_CREATED` payload — 방금 등록한 것. 답글 · 밸런스 게임 댓글도 COMMENT다. */
+/**
+ * `CONTENT_CREATED` payload — 방금 등록한 것. 답글 · 밸런스 게임 댓글도 COMMENT다.
+ * VOTE는 밸런스 게임 투표가 서버에 반영되고 최종 선택이 남았을 때다(#696, 취소로 끝나면 보내지 않음).
+ * 이 값을 모르는 옛 앱은 로그만 남기고 무시한다.
+ */
 export type ContentCreatedPayload = {
-  kind: "POST" | "COMMENT";
+  kind: "POST" | "COMMENT" | "VOTE";
 };
 
 /**
