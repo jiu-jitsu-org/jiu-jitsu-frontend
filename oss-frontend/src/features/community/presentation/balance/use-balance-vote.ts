@@ -17,6 +17,7 @@ import type {
   BalanceOptionKey,
 } from "@/features/community/domain/balance-game";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { notifyContentCreated } from "@/shared/lib/native-bridge";
 import { useToast } from "@/shared/ui";
 
 /**
@@ -210,6 +211,8 @@ export function useBalanceVote({
       syncRef.current = sync;
 
       void (async () => {
+        // 서버에 반영된 요청이 하나라도 있었는지 — 앱에 투표를 알릴지(#696) 정한다.
+        let reflected = false;
         try {
           let sent: BalanceOptionKey | null;
           do {
@@ -242,6 +245,7 @@ export function useBalanceVote({
               | { data?: BalanceGame }
               | null;
 
+            reflected = true;
             const before = sync.confirmed.myVote;
             // 본문을 못 읽어도 투표 자체는 성공했으므로 규약대로 바뀐 것으로 본다.
             sync.confirmed =
@@ -271,6 +275,11 @@ export function useBalanceVote({
           applySettled(sync.confirmed);
         } finally {
           syncRef.current = null;
+          // 앱이 '내일 결과 알림' 권한 안내를 띄울지 정하게 알린다(#696). 연타를 모아 맞췄으면 끝난 뒤 한 번,
+          // 서버에 마지막으로 확정된 선택 기준이다 — 취소로 끝나면 보내지 않고, 뒤 요청이 실패해도 앞에서 남긴 표가 있으면 보낸다.
+          if (reflected && sync.confirmed.myVote !== null) {
+            notifyContentCreated("VOTE");
+          }
         }
       })();
     },
