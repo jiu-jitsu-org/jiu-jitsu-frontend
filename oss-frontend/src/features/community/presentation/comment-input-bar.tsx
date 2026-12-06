@@ -237,25 +237,59 @@ export function CommentInputBar({
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    function onBeforeInput(event: InputEvent) {
-      if (!event.inputType.startsWith("insert")) return;
-      const field = event.currentTarget as HTMLTextAreaElement;
-      const inserted =
-        event.data ?? event.dataTransfer?.getData("text") ?? "";
-      // 줄바꿈 입력은 data가 비어 있다 — 한 글자로 센다.
-      const addLength =
-        inserted.length || (event.inputType === "insertLineBreak" ? 1 : 0);
-      const selected = field.selectionEnd - field.selectionStart;
-      if (field.value.length - selected + addLength <= COMMENT_MAX_LENGTH) {
-        return;
-      }
+    const field = el;
+    // 한글 조합 중엔 value에 조합 중인 글자가 이미 들어 있고 data가 그 글자를 다시 담는다 —
+    // 조합을 시작한 때의 길이(고른 글자 뺀 값)에 data를 더해야 두 번 세지 않는다.
+    let compositionBase: number | null = null;
+
+    function lengthWithout(selection: boolean) {
+      const selected = selection ? field.selectionEnd - field.selectionStart : 0;
+      return field.value.length - selected;
+    }
+    function warnIfOver(nextLength: number) {
+      if (nextLength <= COMMENT_MAX_LENGTH) return;
       const now = Date.now();
       if (now - lastTooLongToastAtRef.current < TOO_LONG_TOAST_GAP_MS) return;
       lastTooLongToastAtRef.current = now;
       toast.show(COMMENT_TOO_LONG_MESSAGE, { tone: "warning" });
     }
-    el.addEventListener("beforeinput", onBeforeInput);
-    return () => el.removeEventListener("beforeinput", onBeforeInput);
+    function onCompositionStart() {
+      compositionBase = lengthWithout(true);
+    }
+    function onCompositionEnd() {
+      compositionBase = null;
+    }
+    function onBeforeInput(event: InputEvent) {
+      if (!event.inputType.startsWith("insert")) return;
+      if (event.inputType === "insertCompositionText") {
+        const base = compositionBase ?? lengthWithout(true);
+        warnIfOver(base + (event.data ?? "").length);
+        return;
+      }
+      const inserted =
+        event.data ?? event.dataTransfer?.getData("text") ?? null;
+      // 붙여넣기에서 data를 비워 주는 웹뷰가 있다 — 그땐 paste 이벤트가 센다.
+      if (inserted === null && event.inputType === "insertFromPaste") return;
+      // 줄바꿈 입력은 data가 비어 있다 — 한 글자로 센다.
+      const addLength =
+        (inserted ?? "").length ||
+        (event.inputType === "insertLineBreak" ? 1 : 0);
+      warnIfOver(lengthWithout(true) + addLength);
+    }
+    function onPaste(event: ClipboardEvent) {
+      const pasted = event.clipboardData?.getData("text") ?? "";
+      if (pasted) warnIfOver(lengthWithout(true) + pasted.length);
+    }
+    field.addEventListener("compositionstart", onCompositionStart);
+    field.addEventListener("compositionend", onCompositionEnd);
+    field.addEventListener("beforeinput", onBeforeInput);
+    field.addEventListener("paste", onPaste);
+    return () => {
+      field.removeEventListener("compositionstart", onCompositionStart);
+      field.removeEventListener("compositionend", onCompositionEnd);
+      field.removeEventListener("beforeinput", onBeforeInput);
+      field.removeEventListener("paste", onPaste);
+    };
   }, [guest, toast]);
 
   async function submit() {
@@ -297,13 +331,17 @@ export function CommentInputBar({
       if (!response?.ok) {
         if (response?.status === 401) {
           requestNativeLogin(parentId ? "reply" : "comment");
-        } else if (response && (await isForbiddenWord(response))) {
+          return;
+        }
+        // 응답 본문은 한 번만 읽을 수 있다 — 거절 코드를 한 번 꺼내 두고 갈래를 나눈다.
+        const code = response ? await readRejectCode(response) : undefined;
+        if (code === ApiErrorCode.FORBIDDEN_WORD) {
           // 금칙어 거절(#504) — 쓴 글은 그대로 두고 표현을 고치게 한다.
           toast.show("사용할 수 없는 표현이 있어요", {
             tone: "error",
             error: { code: ApiErrorCode.FORBIDDEN_WORD, field: "body" },
           });
-        } else if (response && (await isTooLong(response))) {
+        } else if (code === ApiErrorCode.WRONG_PARAMETER) {
           // 서버가 글자 수 상한(1,000자)으로 거절(backend#322) — 쓴 글은 그대로 두고 줄이게 한다.
           toast.show(COMMENT_TOO_LONG_MESSAGE, {
             tone: "warning",
@@ -502,20 +540,14 @@ export function CommentInputBar({
   );
 }
 
-/** 금칙어 거절 응답인지 — 400 + 업스트림 code `C0016`(#504). 상태코드만으론 일반 400과 구분되지 않는다. */
-async function isForbiddenWord(response: Response): Promise<boolean> {
-  if (response.status !== 400) return false;
+/**
+ * 400 거절의 업스트림 code — 상태코드만으론 일반 400과 구분되지 않는다. 본문은 한 번만 읽힌다.
+ * 금칙어 `C0016`(#504) · 글자 수 상한 `R0002`(backend#322, 같은 코드가 다른 잘못된 요청에도 쓰인다).
+ */
+async function readRejectCode(response: Response): Promise<unknown> {
+  if (response.status !== 400) return undefined;
   const json = (await response.json().catch(() => null)) as {
     details?: { code?: unknown };
   } | null;
-  return json?.details?.code === ApiErrorCode.FORBIDDEN_WORD;
-}
-
-/** 글자 수 상한 거절인지 — 400 + 업스트림 code `R0002`(backend#322). 같은 코드가 다른 잘못된 요청에도 쓰여 상태코드만으론 모른다. */
-async function isTooLong(response: Response): Promise<boolean> {
-  if (response.status !== 400) return false;
-  const json = (await response.json().catch(() => null)) as {
-    details?: { code?: unknown };
-  } | null;
-  return json?.details?.code === ApiErrorCode.WRONG_PARAMETER;
+  return json?.details?.code;
 }
