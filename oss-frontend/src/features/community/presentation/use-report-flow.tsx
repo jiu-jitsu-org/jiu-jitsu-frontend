@@ -7,6 +7,8 @@ import {
   REPORT_REASONS,
   type ReportTargetType,
 } from "@/features/community/domain/report";
+import { readAccountSuspension } from "@/features/community/domain/account-suspension";
+import { showAccountSuspended } from "@/features/community/presentation/account-suspension-notice";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
 import {
   type BlockTarget,
@@ -150,11 +152,18 @@ export function useReportFlow() {
         }
         // 동일 대상 중복 신고는 서버가 막는다(400 + U0008, BFF가 업스트림 봉투를 details로 전달).
         // 이미 신고한 상태이므로 호출부는 성공과 동일하게 후처리(목록에서 감추기)한다 — 계속 보이는
-        // 편이 더 어색하다.
-        if (await isAlreadyReported(response)) {
+        // 편이 더 어색하다. 응답 본문은 한 번만 읽을 수 있어 거절 본문을 한 번 꺼내 두고 갈래를 나눈다.
+        const reject = await readRejectDetails(response);
+        if (response.status === 400 && reject?.code === ApiErrorCode.ALREADY_REPORTED) {
           trackReportSubmit(target.reportType, outcome.value, target.from);
           notifyReported(`이미 신고한 ${noun}이에요`, target.from, options);
           return true;
+        }
+        // 정지된 계정(403 U0017)은 다시 해도 막힌다 — 일반 실패 대신 언제까지 막혔는지 알린다.
+        const suspension = readAccountSuspension(reject);
+        if (suspension) {
+          showAccountSuspended(toast, suspension, "report");
+          return false;
         }
         toast.show(`${noun}을 신고하지 못했어요`, {
           tone: "error",
@@ -181,11 +190,16 @@ export function useReportFlow() {
   };
 }
 
-/** 중복 신고 응답인지 — 400 + 업스트림 code `U0008`. 상태코드만으론 일반 400과 구분되지 않는다. */
-async function isAlreadyReported(response: Response): Promise<boolean> {
-  if (response.status !== 400) return false;
+/**
+ * 400 · 403 거절의 업스트림 본문(BFF의 details) — 상태코드만으론 일반 400 · 403과 구분되지 않는다. 본문은 한 번만 읽힌다.
+ * 400: 중복 신고 `U0008`. 403: 정지된 계정 `U0017`(backend#342).
+ */
+async function readRejectDetails(
+  response: Response,
+): Promise<{ code?: unknown } | undefined> {
+  if (response.status !== 400 && response.status !== 403) return undefined;
   const json = (await response.json().catch(() => null)) as {
     details?: { code?: unknown };
   } | null;
-  return json?.details?.code === ApiErrorCode.ALREADY_REPORTED;
+  return json?.details ?? undefined;
 }

@@ -2,6 +2,11 @@
 
 import { useRef, useState } from "react";
 
+import type { AccountSuspension } from "@/features/community/domain/account-suspension";
+import {
+  readAccountSuspensionOf,
+  showAccountSuspended,
+} from "@/features/community/presentation/account-suspension-notice";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 import {
@@ -89,6 +94,7 @@ export function CommentLikeButton({
     let serverLiked = startLiked;
     let serverCount = startCount;
     let loginRequested = false;
+    let suspension: AccountSuspension | null = null;
 
     try {
       while (desiredRef.current !== serverLiked) {
@@ -102,6 +108,8 @@ export function CommentLikeButton({
             loginRequested = true;
             requestNativeLogin("like");
           }
+          // 정지된 계정(403 U0017)이면 일반 실패 대신 언제까지 막혔는지 알린다.
+          suspension = await readAccountSuspensionOf(response);
           throw new Error(`comment like failed: ${response.status}`);
         }
 
@@ -136,7 +144,9 @@ export function CommentLikeButton({
       desiredRef.current = serverLiked;
       setLiked(serverLiked);
       setCount(serverCount);
-      if (!loginRequested) {
+      if (suspension) {
+        showAccountSuspended(toast, suspension, "like");
+      } else if (!loginRequested) {
         toast.show("좋아요를 반영하지 못했어요", { tone: "error" });
       }
     } finally {
