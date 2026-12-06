@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { normalizeAccountSuspensionBody } from "@/features/community/infrastructure/account-suspension-dto";
+import { normalizeAccountSuspensionBody } from "@/features/community/application/normalize-account-suspension-error";
 import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { SessionRequiredError, requireSessionToken } from "@/shared/lib/auth";
 import { HttpError, clientErrorDetails } from "@/shared/lib/http";
