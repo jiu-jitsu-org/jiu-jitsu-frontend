@@ -184,8 +184,14 @@ export interface CommunityWriteRepository {
    * 업스트림은 내 이미지면 상태와 관계없이 지우므로 글에 붙은(ACTIVE) 이미지 id는 넘기지 않는다.
    */
   deleteImage(imageId: number): Promise<void>;
-  /** ④ 게시글 생성(POST /board). 등록된 imageId를 imageFileIdList로 연결. */
-  createPost(input: CreatePostInput): Promise<CreatedPost>;
+  /**
+   * ④ 게시글 생성(POST /board). 등록된 imageId를 imageFileIdList로 연결.
+   * idempotencyKey가 있으면 Idempotency-Key 헤더로 보낸다 — 같은 키로 다시 보내면 서버가 새 글 대신 처음 글을 돌려준다(backend#321).
+   */
+  createPost(
+    input: CreatePostInput,
+    idempotencyKey?: string,
+  ): Promise<CreatedPost>;
   /** 게시글 수정(PUT /board/{id}). 본인 글 권한은 업스트림이 검사한다. 응답(BoardResponse)은 쓰지 않는다. */
   updatePost(postId: number, input: UpdatePostInput): Promise<void>;
   /**
