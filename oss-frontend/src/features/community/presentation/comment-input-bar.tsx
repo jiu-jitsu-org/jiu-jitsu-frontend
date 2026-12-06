@@ -6,7 +6,12 @@ import {
   useAuth,
   useOnLogout,
 } from "@/features/auth/presentation/auth-provider";
-import type { Comment } from "@/features/community/domain/comment";
+import {
+  COMMENT_MAX_LENGTH,
+  COMMENT_TOO_LONG_MESSAGE,
+  isCommentTooLong,
+  type Comment,
+} from "@/features/community/domain/comment";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
 import { useRequestBeltPrompt } from "@/features/community/presentation/belt-prompt";
 import {
@@ -42,6 +47,9 @@ import { useToast } from "@/shared/ui";
 import { IconButton } from "@/shared/ui/icon-button";
 
 import { REACTION_PRESS_MOTION } from "./comment-reaction-styles";
+
+/** 상한에서 키를 누르고 있어도 안내가 쌓이지 않게, 한 번 띄운 뒤 이 시간 동안은 다시 띄우지 않는다. */
+const TOO_LONG_TOAST_GAP_MS = 1_500;
 
 /** 액션바의 "댓글쓰기"가 포커스 대상으로 참조하는 입력 id(단일 출처). */
 export const COMMENT_INPUT_ELEMENT_ID = "community-comment-input";
@@ -220,9 +228,44 @@ export function CommentInputBar({
   // 답장 대상 줄("○○님에게 답장") — 입력창이 이 줄을 설명으로 읽게 잇는다.
   const replyTargetId = useId();
 
+  /**
+   * 1,000자를 넘기려는 순간 안내 — 글자 수 숫자는 보이지 않고, 넘기려 할 때만 경고 토스트를 띄운다.
+   * 자르는 건 maxLength(브라우저)가 한다 — 한글 조합 중에 직접 자르면 글자가 깨지기 때문이다.
+   * 타이핑·한글 조합·붙여넣기를 한 번에 받으려고 React 합성 이벤트 대신 네이티브 beforeinput을 쓴다.
+   */
+  const lastTooLongToastAtRef = useRef(0);
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    function onBeforeInput(event: InputEvent) {
+      if (!event.inputType.startsWith("insert")) return;
+      const field = event.currentTarget as HTMLTextAreaElement;
+      const inserted =
+        event.data ?? event.dataTransfer?.getData("text") ?? "";
+      // 줄바꿈 입력은 data가 비어 있다 — 한 글자로 센다.
+      const addLength =
+        inserted.length || (event.inputType === "insertLineBreak" ? 1 : 0);
+      const selected = field.selectionEnd - field.selectionStart;
+      if (field.value.length - selected + addLength <= COMMENT_MAX_LENGTH) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastTooLongToastAtRef.current < TOO_LONG_TOAST_GAP_MS) return;
+      lastTooLongToastAtRef.current = now;
+      toast.show(COMMENT_TOO_LONG_MESSAGE, { tone: "warning" });
+    }
+    el.addEventListener("beforeinput", onBeforeInput);
+    return () => el.removeEventListener("beforeinput", onBeforeInput);
+  }, [guest, toast]);
+
   async function submit() {
     const content = value.trim();
     if (!canSubmit) return;
+    // 답장 대상을 바꿔 맨 앞에 태그가 붙으면 maxLength를 넘길 수 있다 — 서버는 아직 거절하지 않지만 웹이 먼저 막는다.
+    if (isCommentTooLong(content)) {
+      toast.show(COMMENT_TOO_LONG_MESSAGE, { tone: "warning" });
+      return;
+    }
 
     // 예시(데모)에선 네트워크 없이 입력만 비운다(목록 갱신/전송 없음).
     if (demo) {
@@ -259,6 +302,12 @@ export function CommentInputBar({
           toast.show("사용할 수 없는 표현이 있어요", {
             tone: "error",
             error: { code: ApiErrorCode.FORBIDDEN_WORD, field: "body" },
+          });
+        } else if (response && (await isTooLong(response))) {
+          // 서버가 글자 수 상한(1,000자)으로 거절(backend#322) — 쓴 글은 그대로 두고 줄이게 한다.
+          toast.show(COMMENT_TOO_LONG_MESSAGE, {
+            tone: "warning",
+            error: { code: ApiErrorCode.WRONG_PARAMETER, field: "body" },
           });
         } else {
           toast.show("댓글을 등록하지 못했어요", {
@@ -407,6 +456,7 @@ export function CommentInputBar({
             readOnly={submitting}
             aria-busy={submitting}
             onChange={(event) => setValue(event.target.value)}
+            maxLength={COMMENT_MAX_LENGTH}
             aria-label={target ? "답글" : "댓글"}
             aria-describedby={target ? replyTargetId : undefined}
             placeholder="댓글을 입력해 주세요."
@@ -459,4 +509,13 @@ async function isForbiddenWord(response: Response): Promise<boolean> {
     details?: { code?: unknown };
   } | null;
   return json?.details?.code === ApiErrorCode.FORBIDDEN_WORD;
+}
+
+/** 글자 수 상한 거절인지 — 400 + 업스트림 code `R0002`(backend#322). 같은 코드가 다른 잘못된 요청에도 쓰여 상태코드만으론 모른다. */
+async function isTooLong(response: Response): Promise<boolean> {
+  if (response.status !== 400) return false;
+  const json = (await response.json().catch(() => null)) as {
+    details?: { code?: unknown };
+  } | null;
+  return json?.details?.code === ApiErrorCode.WRONG_PARAMETER;
 }

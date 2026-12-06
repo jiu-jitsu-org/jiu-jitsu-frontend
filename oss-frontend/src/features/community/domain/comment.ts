@@ -15,6 +15,19 @@ export type CommentAuthor = PostAuthor & { isWithdrawn?: boolean };
 /** 탈퇴한 회원의 댓글 작성자 이름 — 서버가 내려 주는 말과 같다(backend#323). 비어 와도 이 이름으로 그린다. */
 export const WITHDRAWN_AUTHOR_NICKNAME = "탈퇴회원";
 
+/**
+ * 댓글 글자 수 상한(backend#322). 서버는 Java String.length() — UTF-16 코드 유닛으로 세어 이모지가 2다.
+ * JS string.length와 같은 단위라 그대로 맞는다. 입력칸 maxLength도 같은 단위다.
+ */
+export const COMMENT_MAX_LENGTH = 1000;
+
+/** 서버가 상한을 넘겨 거절(400 R0002)할 때의 안내 문구 — 서버 문구와 같다. */
+export const COMMENT_TOO_LONG_MESSAGE = "댓글은 최대 1,000자까지 입력할 수 있습니다.";
+
+export function isCommentTooLong(text: string): boolean {
+  return text.length > COMMENT_MAX_LENGTH;
+}
+
 export type Comment = {
   id: number;
   postId: number;
