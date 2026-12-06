@@ -54,6 +54,8 @@ export function CommentItem({
   // 방금 등록한 댓글이면 펼쳐지며 반짝인다(아래 li에 건다 — 가린 댓글 자리표시에는 걸지 않는다).
   const { justPostedId, posted } = useCommentReply();
   const arriveRef = useArriveMotion<HTMLLIElement>(comment.id === justPostedId);
+  // 답장 칩 · `@태그`에 쓸 이름 — 탈퇴한 회원이면 비워 "답장"만 띄우고 태그도 넣지 않는다(backend#323).
+  const replyNickname = comment.author.isWithdrawn ? "" : comment.author.nickname;
 
   // 대댓글 렌더는 원문·placeholder가 공유한다 — 부모가 가려져도 스레드는 유지되기 때문.
   // 미리보기가 비어도 총 개수가 있으면 그려야 한다 — 「대댓글 더보기」가 유일한 접근 경로다.
@@ -201,16 +203,17 @@ export function CommentItem({
                 같은 최상위 스레드 끝에 붙이되, 칩·`@태그`는 누른 대댓글의 작성자를 가리킨다.
                 대댓글의 replyCount·replied는 자기 자식 기준이라 늘 0·false — "댓글쓰기"로 보인다.
                 누른 대댓글 id를 함께 넘겨 서버가 그 작성자에게 답글 알림을 보내게 한다(#473).
-                내 대댓글에 이어 쓸 땐 나를 태그하지 않는다. 닉네임이 비어 오면(DTO 폴백) "@ "만 들어가니 넣지 않는다. */}
+                내 대댓글에 이어 쓸 땐 나를 태그하지 않는다. 닉네임이 비어 오면(DTO 폴백) "@ "만 들어가니 넣지 않는다.
+                탈퇴한 회원(backend#323)은 알림 받을 사람이 없어 태그하지 않고, 칩도 이름 없이 "답장"만 띄운다. */}
             {isReply ? (
               threadId !== undefined ? (
                 <CommentReplyButton
                   parentId={threadId}
-                  nickname={comment.author.nickname}
+                  nickname={replyNickname}
                   replyCount={0}
                   replied={false}
                   mentionCommentId={
-                    !comment.isOwner && comment.author.nickname !== ""
+                    !comment.isOwner && replyNickname !== ""
                       ? comment.id
                       : undefined
                   }
@@ -219,7 +222,7 @@ export function CommentItem({
             ) : (
               <CommentReplyButton
                 parentId={comment.id}
-                nickname={comment.author.nickname}
+                nickname={replyNickname}
                 replyCount={comment.replyCount}
                 replied={comment.replied}
               />

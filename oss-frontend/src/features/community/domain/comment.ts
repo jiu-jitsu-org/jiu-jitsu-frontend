@@ -6,8 +6,14 @@
 
 import type { PostAuthor } from "@/features/community/domain/post";
 
-/** 댓글 작성자는 게시글 작성자와 동일한 형태를 재사용한다. */
-export type CommentAuthor = PostAuthor;
+/**
+ * 댓글 작성자는 게시글 작성자와 동일한 형태를 재사용한다.
+ * isWithdrawn: 탈퇴한 회원(backend#323) — 회원 번호가 없어 프로필 · 태그 · 차단을 걸 수 없다.
+ */
+export type CommentAuthor = PostAuthor & { isWithdrawn?: boolean };
+
+/** 탈퇴한 회원의 댓글 작성자 이름 — 서버가 내려 주는 말과 같다(backend#323). 비어 와도 이 이름으로 그린다. */
+export const WITHDRAWN_AUTHOR_NICKNAME = "탈퇴회원";
 
 export type Comment = {
   id: number;

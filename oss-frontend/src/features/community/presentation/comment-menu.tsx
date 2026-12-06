@@ -232,7 +232,10 @@ export function CommentMenu({
   const items = isOwner
     ? [{ label: "삭제하기", ga: "menu_delete", onSelect: () => void handleDelete() }]
     : [
-        { label: "차단하기", ga: "menu_block", onSelect: () => void handleBlock() },
+        // 탈퇴한 회원(backend#323)은 회원 번호가 없어(0) 차단할 대상이 없다 — 신고만 남긴다.
+        ...(authorId > 0
+          ? [{ label: "차단하기", ga: "menu_block", onSelect: () => void handleBlock() }]
+          : []),
         { label: "신고하기", ga: "menu_report", onSelect: () => void handleReport() },
       ];
 

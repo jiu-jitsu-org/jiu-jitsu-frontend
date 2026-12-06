@@ -1,4 +1,7 @@
-import type { Comment } from "@/features/community/domain/comment";
+import {
+  type Comment,
+  WITHDRAWN_AUTHOR_NICKNAME,
+} from "@/features/community/domain/comment";
 import { type AuthorBeltDto, toBelt } from "@/features/community/infrastructure/belt-dto";
 import {
   type AuthorRoleDto,
@@ -90,6 +93,9 @@ export type CommentDto = {
  */
 export function toComment(dto: CommentDto): Comment {
   const children = dto.childrenList ?? [];
+  // 탈퇴한 회원(backend#323): 작성자 id만 null이고 닉네임은 "탈퇴회원"으로 온다(소프트 · 영구 삭제 모두).
+  // 차단 댓글도 id가 null이지만 placeholder로 갈리므로 isBlocked로 걸러 낸다.
+  const isWithdrawn = !dto.isBlocked && dto.author?.id == null;
 
   return {
     id: dto.id,
@@ -98,15 +104,20 @@ export function toComment(dto: CommentDto): Comment {
     // 값이지만, 타입 계약(비-nullable)을 지키려 빈 값으로 정규화한다.
     author: {
       userId: dto.author?.id ?? 0,
-      nickname: dto.author?.nickname ?? "",
+      nickname: isWithdrawn
+        ? dto.author?.nickname || WITHDRAWN_AUTHOR_NICKNAME
+        : (dto.author?.nickname ?? ""),
       avatarUrl: dto.author?.profileImage?.imageUrl ?? null,
       belt: toBelt(dto.author),
       isCoach: toIsCoach(dto.author),
       isOperator: toIsOperator(dto.author),
+      isWithdrawn,
     },
     body: dto.body ?? "",
     createdAt: toKstIso(dto.createdAt),
-    isOwner: dto.isAuthor,
+    // 탈퇴한 회원의 댓글은 내 댓글일 수 없다 — 서버가 비로그인 요청에 isAuthor=true로 내려 주는 일이 있어
+    // (작성자 null끼리 같다고 봄) 그대로 쓰면 '삭제하기' 메뉴와 내 프로필 열기가 붙는다.
+    isOwner: dto.isAuthor && !isWithdrawn,
     isPostAuthor: false,
     likeCount: dto.likes,
     liked: dto.isLiked,

@@ -348,7 +348,10 @@ export function CommentInputBar({
                 id={replyTargetId}
                 className="min-w-0 flex-1 truncate text-body-s text-comment-input-bar-reply-ref-text"
               >
-                {shownTarget.nickname}님에게 답장
+                {/* 이름이 없으면(탈퇴한 회원, backend#323) "님에게 답장"으로 비지 않게 "답장"만 쓴다. */}
+                {shownTarget.nickname
+                  ? `${shownTarget.nickname}님에게 답장`
+                  : "답장"}
               </span>
               {/* 버튼 영역 40x40(size-10) = 아이콘 24 + 사방 여백 8. 우측 16은 이 버튼 바깥 기준.
                   누르는 동안 아이콘 뒤에 둥근 옅은 면이 깔린다(앱바 아이콘 버튼과 같은 눌림). */}
