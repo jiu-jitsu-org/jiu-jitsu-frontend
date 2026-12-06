@@ -10,6 +10,9 @@ export interface InboxNotificationRepository {
   getList(): Promise<InboxNotification[]>;
   /** 개별 읽음 처리(PUT /notice/{id}). */
   markRead(id: number): Promise<void>;
-  /** 모두 읽음 처리(PUT /notice). */
-  markAllRead(): Promise<void>;
+  /**
+   * 모두 읽음 처리(PUT /notice). upToId를 주면 그 번호 이하만 읽음으로 바꾼다(backend#325) —
+   * 화면을 열어 둔 사이 온 새 알림은 안 읽음으로 남는다. 없으면 전부.
+   */
+  markAllRead(upToId?: number): Promise<void>;
 }

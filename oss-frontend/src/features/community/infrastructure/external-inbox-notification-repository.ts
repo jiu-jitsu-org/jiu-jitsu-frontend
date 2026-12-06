@@ -14,7 +14,7 @@ import { toKstIso } from "@/shared/lib/time";
  * Swagger 확정 계약:
  * - GET /notice      → NoticeListResponse[] (최신순, 페이지네이션 없음). 관심 대회 마감 알림(#422)도 함께 온다.
  * - PUT /notice/{id} → true (개별 읽음)
- * - PUT /notice      → true (모두 읽음)
+ * - PUT /notice      → true (모두 읽음). `?lastNoticeId={id}`면 그 번호 이하만(backend#325)
  *
  * 응답은 서버 공통 래퍼(ApiResponseWrapperAdvice)로 봉투에 싸여 온다. Swagger 예시는 봉투를 뺀 모양이다.
  * createdAt은 LocalDateTime(타임존 없는 KST)이라 toKstIso로 정규화한다.
@@ -70,9 +70,10 @@ export class ExternalInboxNotificationRepository implements InboxNotificationRep
     });
   }
 
-  async markAllRead(): Promise<void> {
+  async markAllRead(upToId?: number): Promise<void> {
     await this.httpClient.put<Envelope<boolean>>({
       path: NOTICE_ENDPOINT_PATH,
+      query: upToId === undefined ? undefined : { lastNoticeId: upToId },
     });
   }
 }
