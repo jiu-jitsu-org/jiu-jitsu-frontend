@@ -128,9 +128,15 @@ function InboxList({
     setReadState(ids, true);
     setMarkAllPending(true);
 
+    // 화면에 있는 알림 중 가장 큰 번호까지만 읽음으로 보낸다(backend#325) — 열어 둔 사이 온 새 알림은
+    // 아직 못 봤으니 안 읽음으로 남긴다. 맨 위 알림이 아니라 가장 큰 번호인 이유: 좋아요 카드는 새 좋아요가
+    // 오면 번호는 그대로 둔 채 위로 올라와, 맨 위 번호가 화면의 다른 알림보다 작을 수 있다.
+    const upTo = Math.max(...notifications.map((item) => item.id));
     const ok =
       ids.size === 0 ||
-      (await bffFetch("/api/community/notifications", { method: "PUT" })
+      (await bffFetch(`/api/community/notifications?upTo=${upTo}`, {
+        method: "PUT",
+      })
         .then((response) => response.ok)
         .catch(() => false));
     setMarkAllPending(false);
