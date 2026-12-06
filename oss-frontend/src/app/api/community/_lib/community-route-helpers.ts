@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { normalizeAccountSuspensionBody } from "@/features/community/infrastructure/account-suspension-dto";
 import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { SessionRequiredError, requireSessionToken } from "@/shared/lib/auth";
 import { HttpError, clientErrorDetails } from "@/shared/lib/http";
@@ -106,7 +107,12 @@ export function toErrorResponse(
         ? "인증에 실패했습니다. 다시 로그인해 주세요."
         : fallbackMessage;
 
-    return jsonError(message, error.status, clientErrorDetails(error));
+    // 정지 거절(403 U0017)은 끝나는 때를 화면이 읽을 수 있게 KST 오프셋을 붙여 넘긴다.
+    return jsonError(
+      message,
+      error.status,
+      normalizeAccountSuspensionBody(clientErrorDetails(error)),
+    );
   }
 
   console.error(`[community:${context}] unexpected (non-HTTP) error:`, error);
