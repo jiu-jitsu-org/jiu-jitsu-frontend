@@ -52,6 +52,11 @@ import {
 } from "@/shared/ui/icons";
 
 import {
+  createPostFingerprint,
+  resolveCreatePostAttempt,
+  type CreatePostAttempt,
+} from "@/features/community/domain/post-create-key";
+import {
   COMPETITION_CATEGORY_NAME,
   POST_TITLE_MAX_LENGTH,
   findCompetitionCategory,
@@ -681,6 +686,9 @@ export function PostWriteScreen({
   const looksDisabled = isEdit && !isDirty;
   // 전송 중 표시는 렌더를 기다리지 않고 바로 보는 값 — 이어서 등록과 사용자의 탭이 같은 순간 겹쳐도 한 번만 보낸다.
   const submittingRef = useRef(false);
+  // 글 만들기 시도의 중복 방지 키(#321). 실패(타임아웃 · 네트워크)로 다시 눌러도 글 내용이 같으면 같은 키로 보내
+  // 서버가 처음 글을 돌려주게 하고, 성공하면 버린다. 내용을 고치면 다른 글이라 새 키다.
+  const createAttemptRef = useRef<CreatePostAttempt | null>(null);
   // 등록을 끝내지 못하고 화면을 떠나면 시간 기록을 버린다(#486) — 다음 글이 옛 시작 시각으로 재지 않게.
   useEffect(() => abandonWriteTiming, []);
   // 이 화면에 들어온 길(GA, #619) — 화면 기록(screen_view)이 정한 from. 글쓰기 · 수정 기록이 함께 싣는다.
@@ -1284,14 +1292,23 @@ export function PostWriteScreen({
       // 이미지는 고를 때 이미 ①②③을 마쳤고 isSubmitLocked가 전 장 done을 보장하므로 표시 순서 imageId를 그대로 보낸다.
       // ④ 게시글 생성.
       logWriteStep("글 생성 요청");
-      const created = await createPost({
+      const createInput = {
         categoryId,
         title: title.trim(),
         body: body.trim(),
         imageFileIdList,
         tags: finalTags,
         competitionId: linkedCompetitionId,
-      });
+      };
+      const attempt = resolveCreatePostAttempt(
+        createAttemptRef.current,
+        createPostFingerprint(createInput),
+        () => crypto.randomUUID(),
+      );
+      createAttemptRef.current = attempt;
+      const created = await createPost(createInput, attempt.key);
+      // 만들어졌으니 키를 버린다 — 이어서 같은 내용을 새 글로 올리면 새 키다.
+      createAttemptRef.current = null;
       // 여기 도달 = 생성 성공(2xx). created.id로 실제 추가 여부를 확인할 수 있다.
       console.info("[post-write] 게시글 생성 성공:", created);
       logWriteStep("글 생성 응답");

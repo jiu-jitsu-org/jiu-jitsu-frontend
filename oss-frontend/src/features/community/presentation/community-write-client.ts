@@ -228,11 +228,20 @@ export function deleteUploadedImage(imageId: number): void {
     });
 }
 
-/** ④ 게시글 생성. 401이면 status를 실어 throw(호출부가 네이티브 로그인 유도). */
-export async function createPost(input: CreatePostInput): Promise<CreatedPost> {
+/**
+ * ④ 게시글 생성. 401이면 status를 실어 throw(호출부가 네이티브 로그인 유도).
+ * idempotencyKey는 같은 글을 다시 보내도 서버가 한 번만 만들게 하는 키다(#321) — 토큰 갱신 재시도도 같은 헤더로 나간다.
+ */
+export async function createPost(
+  input: CreatePostInput,
+  idempotencyKey: string,
+): Promise<CreatedPost> {
   const response = await bffFetch("/api/community/board", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
     body: JSON.stringify(input),
   });
   return unwrap<CreatedPost>(response, "create-post");

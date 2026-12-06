@@ -14,6 +14,7 @@ import {
   createCreatePostUseCase,
   createGetPostListUseCase,
 } from "@/features/community/application/community-use-case-factory";
+import { parseIdempotencyKey } from "@/features/community/domain/post-create-key";
 import { normalizeSearchKeyword } from "@/features/community/domain/post-search";
 import {
   FEED_PAGE_SIZE,
@@ -128,6 +129,7 @@ function emptyPostList(query: BoardListQuery): PostList {
  *
  * body: { categoryId: number, title: string, body: string, imageFileIdList: number[], tags: string[], competitionId?: number }
  * imageFileIdList는 등록(③) 단계에서 받은 TEMP 이미지의 서버 int id 목록(표시 순서 = 저장 순서).
+ * Idempotency-Key 헤더(선택, 최대 128자)는 그대로 업스트림에 전한다 — 글 만들기 한 번의 시도마다 화면이 만든다.
  * tags는 태그 이름 목록 — 화면이 정규화(허용 문자·소문자·중복 제거)한 값이지만 서버도 한 번 더 정리한다.
  */
 export async function POST(request: NextRequest) {
@@ -139,8 +141,13 @@ export async function POST(request: NextRequest) {
   if (invalid) return invalid;
 
   try {
+    // 같은 키로 다시 오면 서버가 새 글 대신 처음 글을 돌려준다(#321). 헤더가 없거나 규격 밖이면 키 없이 만든다.
+    const idempotencyKey = parseIdempotencyKey(
+      request.headers.get("Idempotency-Key"),
+    );
     const data = await createCreatePostUseCase(session.accessToken).execute(
       fields,
+      idempotencyKey,
     );
 
     // 201 = 생성 성공(표준). 생성된 게시글 id를 남겨 추가 여부를 서버 로그로 확인.

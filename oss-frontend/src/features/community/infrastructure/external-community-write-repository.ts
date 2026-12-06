@@ -231,10 +231,16 @@ export class ExternalCommunityWriteRepository implements CommunityWriteRepositor
     });
   }
 
-  async createPost(input: CreatePostInput): Promise<CreatedPost> {
+  async createPost(
+    input: CreatePostInput,
+    idempotencyKey?: string,
+  ): Promise<CreatedPost> {
     const response = await this.httpClient.post<Envelope<CreatedPost>>({
       path: BOARD_ENDPOINT_PATH,
       body: input,
+      ...(idempotencyKey
+        ? { headers: { "Idempotency-Key": idempotencyKey } }
+        : {}),
     });
 
     return response.data;
