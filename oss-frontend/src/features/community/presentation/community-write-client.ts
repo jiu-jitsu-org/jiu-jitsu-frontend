@@ -1,4 +1,8 @@
 import { getImageKitClientEnv } from "@/config/env";
+import {
+  readAccountSuspension,
+  type AccountSuspension,
+} from "@/features/community/domain/account-suspension";
 import type { ImageUploadAuth } from "@/features/community/domain/image";
 import type {
   CreatePostInput,
@@ -35,12 +39,14 @@ const IMAGEKIT_FOLDER = "community/posts";
 /**
  * status(+업스트림 에러 code)를 실은 에러. 호출부가 401·C0000 등을 분기한다.
  * code는 BFF가 details로 내려준 업스트림 봉투에서 꺼낸 값 — ImageKit 직접 호출 등 봉투가 없으면 undefined.
+ * suspension은 정지된 계정의 거절(403 U0017)일 때만 채워진다 — 끝나는 때를 안내에 쓴다.
  */
 export class WriteRequestError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly suspension: AccountSuspension | null = null,
   ) {
     super(message);
     this.name = "WriteRequestError";
@@ -106,6 +112,7 @@ async function unwrap<T>(response: Response, context: string): Promise<T> {
       `${context} failed`,
       response.status,
       typeof code === "string" ? code : undefined,
+      readAccountSuspension(json?.details),
     );
   }
 

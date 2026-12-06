@@ -77,6 +77,7 @@ import {
 } from "@/features/community/presentation/dirty-posts";
 import { markBeltPromptAfterPost } from "@/features/community/presentation/belt-prompt-policy";
 import { POST_EDITED_ACTION } from "@/features/community/presentation/post-edit-return";
+import { showAccountSuspended } from "@/features/community/presentation/account-suspension-notice";
 import {
   abandonWriteTiming,
   expectDetailFor,
@@ -1352,6 +1353,11 @@ export function PostWriteScreen({
       // 인증 만료(401)면 로그인 유도(브라우저는 앱 안내 창), 그 외(생성/수정 실패)는 재시도 안내.
       if (error instanceof WriteRequestError && error.status === 401) {
         promptLogin({ reason: "write" });
+        return;
+      }
+      // 정지된 계정(403 U0017)은 다시 해도 막힌다 — 재시도 안내 대신 언제까지 막혔는지 알린다. 쓴 내용은 그대로 둔다.
+      if (error instanceof WriteRequestError && error.suspension) {
+        showAccountSuspended(toast, error.suspension, "write");
         return;
       }
       // 작성 화면을 서버 TEMP 정리 주기보다 오래 켜 둬 첨부 id가 지워졌으면(C0000) 썸네일을 ↻로 되돌려

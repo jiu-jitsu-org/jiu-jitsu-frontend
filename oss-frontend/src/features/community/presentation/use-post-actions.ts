@@ -2,6 +2,11 @@
 
 import { useRef, useState } from "react";
 
+import type { AccountSuspension } from "@/features/community/domain/account-suspension";
+import {
+  readAccountSuspensionOf,
+  showAccountSuspended,
+} from "@/features/community/presentation/account-suspension-notice";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
 import {
   trackContentLike,
@@ -107,6 +112,7 @@ export function usePostActions(
     setPending((p) => ({ ...p, [kind]: true }));
     let serverActive = startServerActive;
     let loginRequested = false;
+    let suspension: AccountSuspension | null = null;
 
     try {
       while (desiredRef.current[kind] !== serverActive) {
@@ -122,6 +128,8 @@ export function usePostActions(
             loginRequested = true;
             requestNativeLogin(kind === "like" ? "like" : "save");
           }
+          // 정지된 계정(403 U0017)은 좋아요가 막힌다(북마크는 막히지 않는다) — 일반 실패 대신 이유를 알린다.
+          if (kind === "like") suspension = await readAccountSuspensionOf(response);
           throw new Error(`${kind} request failed: ${response.status}`);
         }
 
@@ -172,7 +180,9 @@ export function usePostActions(
       const settled = serverActive;
       setState((prev) => applyToggle(prev, kind, settled));
       // 말없이 꺼지면 눌렸는지 알 수 없다(망 끊김 · 지워진 글) — 401은 로그인 안내가 대신한다.
-      if (!loginRequested) {
+      if (suspension) {
+        showAccountSuspended(toast, suspension, "like");
+      } else if (!loginRequested) {
         toast.show(
           kind === "like"
             ? "좋아요를 반영하지 못했어요"

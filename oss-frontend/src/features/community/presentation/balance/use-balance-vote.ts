@@ -12,6 +12,8 @@ import {
   type BalanceVoteFrom,
 } from "@/features/community/presentation/balance/balance-analytics";
 import { markBalanceVoted } from "@/features/community/presentation/balance/balance-voted-at";
+import { readAccountSuspension } from "@/features/community/domain/account-suspension";
+import { showAccountSuspended } from "@/features/community/presentation/account-suspension-notice";
 import type {
   BalanceGame,
   BalanceOptionKey,
@@ -97,13 +99,14 @@ const VOTE_REJECTION_MESSAGE: Record<string, string> = {
   C0011: NOT_STARTED_MESSAGE,
 };
 
-/** 실패 응답 본문의 업스트림 코드 — BFF가 업스트림 본문을 details에 그대로 싣는다. */
-async function readErrorCode(response: Response): Promise<string | null> {
+/** 실패 응답 본문의 업스트림 본문 — BFF가 업스트림 본문을 details에 그대로 싣는다. 본문은 한 번만 읽힌다. */
+async function readErrorDetails(
+  response: Response,
+): Promise<{ code?: unknown } | null> {
   const body = (await response.json().catch(() => null)) as {
     details?: { code?: unknown } | null;
   } | null;
-  const code = body?.details?.code;
-  return typeof code === "string" ? code : null;
+  return body?.details ?? null;
 }
 
 /** 이유를 아는 거절만 알린다. 그 밖의 실패는 문구가 정해지지 않아 되돌리기만 한다. */
@@ -234,8 +237,15 @@ export function useBalanceVote({
               applySettled(sync.confirmed);
               // 화면은 열려 있다고 봤는데 서버가 막은 경우 — 기기 시계가 어긋났거나 보는 사이 경계를 넘었다.
               // 말없이 되돌리면 눌렀는데 안 되는 것처럼 보여 이유를 알린다(#427).
+              const details = await readErrorDetails(response);
+              // 정지된 계정(403 U0017)도 다시 해도 막히니 언제까지 막혔는지 알린다.
+              const suspension = readAccountSuspension(details);
+              if (suspension) {
+                showAccountSuspended(toast, suspension, "vote");
+                return;
+              }
               const message = rejectionMessageOf(
-                await readErrorCode(response),
+                typeof details?.code === "string" ? details.code : null,
               );
               if (message) toast.show(message, { tone: "warning" });
               return;

@@ -12,6 +12,8 @@ import {
   isCommentTooLong,
   type Comment,
 } from "@/features/community/domain/comment";
+import { readAccountSuspension } from "@/features/community/domain/account-suspension";
+import { showAccountSuspended } from "@/features/community/presentation/account-suspension-notice";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
 import { useRequestBeltPrompt } from "@/features/community/presentation/belt-prompt";
 import {
@@ -333,9 +335,14 @@ export function CommentInputBar({
           requestNativeLogin(parentId ? "reply" : "comment");
           return;
         }
-        // 응답 본문은 한 번만 읽을 수 있다 — 거절 코드를 한 번 꺼내 두고 갈래를 나눈다.
-        const code = response ? await readRejectCode(response) : undefined;
-        if (code === ApiErrorCode.FORBIDDEN_WORD) {
+        // 응답 본문은 한 번만 읽을 수 있다 — 거절 본문을 한 번 꺼내 두고 갈래를 나눈다.
+        const reject = response ? await readRejectDetails(response) : undefined;
+        const code = reject?.code;
+        const suspension = readAccountSuspension(reject);
+        if (suspension) {
+          // 정지된 계정(403 U0017) — 다시 해도 막힌다. 쓴 글은 그대로 두고 언제까지 막혔는지 알린다.
+          showAccountSuspended(toast, suspension, "write");
+        } else if (code === ApiErrorCode.FORBIDDEN_WORD) {
           // 금칙어 거절(#504) — 쓴 글은 그대로 두고 표현을 고치게 한다.
           toast.show("사용할 수 없는 표현이 있어요", {
             tone: "error",
@@ -541,13 +548,16 @@ export function CommentInputBar({
 }
 
 /**
- * 400 거절의 업스트림 code — 상태코드만으론 일반 400과 구분되지 않는다. 본문은 한 번만 읽힌다.
- * 금칙어 `C0016`(#504) · 글자 수 상한 `R0002`(backend#322, 같은 코드가 다른 잘못된 요청에도 쓰인다).
+ * 400 · 403 거절의 업스트림 본문(BFF의 details) — 상태코드만으론 일반 400 · 403과 구분되지 않는다. 본문은 한 번만 읽힌다.
+ * 400: 금칙어 `C0016`(#504) · 글자 수 상한 `R0002`(backend#322, 같은 코드가 다른 잘못된 요청에도 쓰인다).
+ * 403: 정지된 계정 `U0017`(backend#342).
  */
-async function readRejectCode(response: Response): Promise<unknown> {
-  if (response.status !== 400) return undefined;
+async function readRejectDetails(
+  response: Response,
+): Promise<{ code?: unknown } | undefined> {
+  if (response.status !== 400 && response.status !== 403) return undefined;
   const json = (await response.json().catch(() => null)) as {
     details?: { code?: unknown };
   } | null;
-  return json?.details?.code;
+  return json?.details ?? undefined;
 }
