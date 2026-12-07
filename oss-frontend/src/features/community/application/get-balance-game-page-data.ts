@@ -1,0 +1,102 @@
+import {
+  createGetCurrentBalanceGameUseCase,
+  createGetParticipatedBalanceGamesUseCase,
+} from "@/features/community/application/community-use-case-factory";
+import type { BalanceGame } from "@/features/community/domain/balance-game";
+import {
+  pickYesterdayResult,
+  YESTERDAY_LOOKUP_SIZE,
+} from "@/features/community/domain/balance-yesterday-result";
+import { readSessionToken } from "@/shared/lib/auth";
+import { toApiError } from "@/shared/lib/http";
+import { toKstDateKey } from "@/shared/lib/time";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 메인 홈 밸런스 게임 영역의 초기 데이터. */
+export type BalanceHomePageData = {
+  /** 오늘의 게임(교체 버퍼엔 방금 끝난 판). 없거나 못 읽으면 null — 영역을 그리지 않는다. */
+  game: BalanceGame | null;
+  /** 오늘 판보다 먼저 보여 줄 어제 판 결과(#681). 없으면 null. */
+  yesterday: BalanceGame | null;
+};
+
+/**
+ * 메인 피드 Server Component용 밸런스 게임 쿼리.
+ *
+ * 다른 page data 쿼리(get-board-list-page-data 등)와 달리 성공/실패 result 타입을 두지 않는다. 밸런스 게임은
+ * **실패해도 보여줄 화면이 없기 때문**이다: 정책상 조회 실패·네트워크 오류는 에러 UI 없이 영역을 감추고,
+ * 피드는 정상 렌더한다. 호출부가 분기할 것이 "그린다/안 그린다" 뿐이라 null 하나로 충분하다.
+ *
+ * 세션 만료(A0003)도 여기서는 null로 흡수한다. 같은 화면의 피드 조회가 이미 session-expired를
+ * 감지해 클라이언트 복구(SessionExpiredRecovery)로 넘기므로, 밸런스 게임이 복구를 중복해서
+ * 요구할 이유가 없다. 복구 후 SSR이 다시 돌면 이 쿼리도 인증 상태로 함께 다시 실행된다.
+ *
+ * 어제 결과(#681)는 로그인했을 때만 찾고, 그 판 결과를 아직 안 봤을 때(서버 기록 `resultSeen`, #685)만 그린다 — 결과를
+ * 보면 화면이 '봤음'을 남겨 다른 기기에서도 다시 나오지 않는다. 내가 투표한 판 목록을 오늘의 게임과 **나란히** 읽어
+ * 기다림을 늘리지 않는다. 목록을 못 읽으면 어제 결과 없이 오늘 판만 그린다.
+ */
+export async function getBalanceHomePageData({
+  now,
+}: {
+  /** 요청 시각(서버). 한국 날짜로 '어제'를 정한다. */
+  now: number;
+}): Promise<BalanceHomePageData> {
+  const accessToken = await readSessionToken();
+  const yesterdayDate = toKstDateKey(now - DAY_MS);
+
+  const [game, participated] = await Promise.all([
+    loadCurrentGame(accessToken),
+    accessToken ? loadRecentParticipated(accessToken) : [],
+  ]);
+
+  const yesterday = pickYesterdayResult({
+    today: game,
+    participated,
+    yesterdayDate,
+  });
+
+  return { game, yesterday };
+}
+
+async function loadCurrentGame(
+  accessToken: string | null,
+): Promise<BalanceGame | null> {
+  try {
+    return await createGetCurrentBalanceGameUseCase(accessToken).execute();
+  } catch (error) {
+    const apiError = toApiError(error);
+
+    // 화면에는 아무것도 남지 않으므로(조용히 미노출) 원인은 서버 로그로만 남긴다.
+    // 조용히 삼키면 카드가 안 보이는 이유를 추적할 수 없다.
+    console.error(
+      "[community:balance-game-page] 오늘의 밸런스 게임 조회 실패:",
+      apiError.status,
+      apiError.code,
+      apiError.message,
+    );
+
+    return null;
+  }
+}
+
+/** 최근에 투표한 판 몇 개(최신 판 먼저). 못 읽으면 빈 목록 — 어제 결과만 빠진다. */
+async function loadRecentParticipated(
+  accessToken: string,
+): Promise<BalanceGame[]> {
+  try {
+    const list = await createGetParticipatedBalanceGamesUseCase(
+      accessToken,
+    ).execute({ page: 0, size: YESTERDAY_LOOKUP_SIZE });
+    return list.items;
+  } catch (error) {
+    const apiError = toApiError(error);
+    console.error(
+      "[community:balance-game-page] 어제 밸런스 게임 결과 조회 실패:",
+      apiError.status,
+      apiError.code,
+      apiError.message,
+    );
+    return [];
+  }
+}

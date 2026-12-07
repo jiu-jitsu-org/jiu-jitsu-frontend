@@ -612,6 +612,24 @@
             "ALL_SCOPES"
           ]
         }
+      },
+      "belt-bar": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6745098039215687,
+            0.1568627450980392,
+            0.1568627450980392
+          ],
+          "alpha": 1,
+          "hex": "#AC2828"
+        },
+        "$extensions": {
+          "com.figma.scopes": [
+            "ALL_SCOPES"
+          ]
+        }
       }
     },
     "B&W": {
@@ -791,7 +809,7 @@
             ]
           }
         },
-        "80": {
+        "92": {
           "$type": "color",
           "$value": {
             "colorSpace": "srgb",
@@ -800,7 +818,7 @@
               0,
               0
             ],
-            "alpha": 0.800000011920929,
+            "alpha": 0.9200000166893005,
             "hex": "#000000"
           },
           "$extensions": {
@@ -870,6 +888,46 @@
               "ALL_SCOPES"
             ]
           }
+        }
+      }
+    },
+    "Orange": {
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.47843137254901963,
+            0.0
+          ],
+          "alpha": 1,
+          "hex": "#FF7A00"
+        },
+        "$extensions": {
+          "com.figma.scopes": [
+            "ALL_SCOPES"
+          ]
+        }
+      }
+    },
+    "Yellow": {
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.7686274509803922,
+            0.0
+          ],
+          "alpha": 1,
+          "hex": "#FFC400"
+        },
+        "$extensions": {
+          "com.figma.scopes": [
+            "ALL_SCOPES"
+          ]
         }
       }
     }

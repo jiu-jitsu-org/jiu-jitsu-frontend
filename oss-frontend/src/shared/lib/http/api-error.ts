@@ -19,8 +19,19 @@ export type ApiErrorBody = {
 export const ApiErrorCode = {
   /** 400 잘못된 요청 파라미터. */
   WRONG_PARAMETER: "R0002",
+  /** 404 존재하지 않는 이미지 파일. 게시글 등록·수정의 imageFileIdList 중 서버에서 지워진(TEMP 만료) id가 있을 때. */
+  IMAGE_FILE_NOT_FOUND: "C0000",
   /** 404 존재하지 않는 게시글. */
   BOARD_NOT_FOUND: "C0002",
+  /** 400 금칙어가 들어 있어 글·댓글 등록을 거절(backend#237). 어느 단어인지는 화면에 알리지 않는다. */
+  FORBIDDEN_WORD: "C0016",
+  /** 400 이미 신고한 게시글·댓글. 동일 대상 중복 신고를 서버가 막을 때. */
+  ALREADY_REPORTED: "U0008",
+  /**
+   * 403 정지 · 영구 차단된 계정의 쓰기 거절(backend#342). `data.suspendedUntil`에 정지가 끝나는 때(영구면 null).
+   * 다른 403(로그인 필요 등)과 같은 상태코드라 코드로 가른다.
+   */
+  ACCOUNT_SUSPENDED: "U0017",
   /** 403 만료된 액세스 토큰. 브라우저는 bffFetch가 네이티브 갱신·재시도로 처리한다. */
   EXPIRED_TOKEN: "A0003",
   /** 500 서버 오류. */

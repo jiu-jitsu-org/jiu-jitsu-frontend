@@ -1,21 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
+import {
+  COMMENT_REACTION_BUTTON,
+  COMMENT_REACTION_ICON,
+} from "@/features/community/presentation/comment-reaction-styles";
+import { requestCommentRefresh } from "@/features/community/presentation/comment-refresh";
+import { track } from "@/shared/lib/analytics";
+import { cn } from "@/shared/lib/cn";
 import { bffFetch } from "@/shared/lib/http/bff-fetch";
 import {
   MenuBox,
   MenuItem,
 } from "@/features/community/presentation/menu-box";
-import { OutboundMessageType, postToNative } from "@/shared/lib/native-bridge";
-import { useToast } from "@/shared/ui";
-import { ConfirmDialog } from "@/features/community/presentation/confirm-dialog";
+import { requestNativeLogin } from "@/shared/lib/native-bridge";
+import { useLoginGuard } from "@/features/community/presentation/use-login-guard";
+import { useBlockMember } from "@/features/community/presentation/use-block-member";
+import { useReportFlow } from "@/features/community/presentation/use-report-flow";
+import { closeDetail } from "@/features/community/presentation/close-detail";
+import { enqueuePendingToast, useToast } from "@/shared/ui";
+import { useNativeDialog } from "@/features/community/presentation/use-native-dialog";
 import { MoreVerticalIcon } from "@/shared/ui/icons";
-
-/** 현재 열린 확인 알럿 종류. */
-type ActiveDialog = "delete" | "block" | "report" | null;
 
 /**
  * 댓글 ⋮ 메뉴 (클라이언트 leaf).
@@ -24,112 +31,230 @@ type ActiveDialog = "delete" | "block" | "report" | null;
  * - 자신의 댓글: 삭제
  * - 타인의 댓글: 차단 / 신고
  *
- * 삭제: 확인 알럿 → BFF DELETE /api/community/comments/{id} → 성공 시 router.refresh()로 목록 갱신.
+ * 목록 갱신은 모두 requestCommentRefresh — 댓글 목록이 BFF로 다시 받는다(망 오류에도 문서 전체를 다시 불러오지 않게).
+ *
+ * 삭제: 확인 알럿 → BFF DELETE /api/community/comments/{id} → 성공 시 목록 갱신.
  *   401이면 네이티브 로그인 유도. 데모(예시) 모드는 네트워크 없이 토스트만.
- * 차단·신고 플로우(A안, 전부 웹): 메뉴 → 커스텀 확인 알럿 → 확정 시 처리 + 토스트.
+ * 신고: useReportFlow에 위임한다(사유 시트 → POST /reports, 완료 토스트에 [차단] #550) — 게시글 ⋮와 같은 훅이라
+ *   진입 지점에 따라 신고 경험이 갈리지 않는다. 성공 시 목록 갱신 → 서버가 isReported로
+ *   내려주면 본문이 "신고된 댓글입니다." placeholder로 바뀐다(#48). 댓글은 게시글과 달리 제거하지
+ *   않는다 — 자리를 없애면 아래 대댓글이 부모를 잃어 스레드가 끊기기 때문.
+ * 차단: useBlockMember(확인 알럿 → BFF POST /api/community/users/{authorId}/block → 응답 blocked가 true면 목록 갱신.
+ *   대상이 댓글 1건이 아니라 작성자 회원이라 commentId가 아닌 authorId를 넘긴다 — 그 회원의
+ *   게시글은 목록에서 빠지고 댓글은 placeholder로 바뀐다(#53).
  * 작성자 id/댓글 id는 웹이 들고 있다가 API에 직접 넘긴다(브릿지로 보내지 않음).
- * FIXME: 실제 차단/신고 API 연동은 정책·계약 확정 후 추가(현재 토스트까지).
+ *
+ * 삭제·차단 확인 알럿은 useNativeDialog가 "네이티브 우선, 없으면 웹"으로 띄운다 — 피드 카드 ⋮와
+ * 같은 경로다. 무엇을 물어보고 확인 후 무엇을 호출할지는 여기(웹)가 그대로 쥔다.
+ * 계약 상세: docs/native-dialog-bridge.md
  */
+/**
+ * 복구 실패가 "가능 시간 만료"(업스트림 400 C0008)인지 판별한다.
+ * 커뮤니티 BFF는 업스트림 error.body를 details로 실어 내려주므로 details.code로 가린다.
+ */
+async function isRestoreExpired(response: Response): Promise<boolean> {
+  if (response.status !== 400) return false;
+  try {
+    const body = (await response.clone().json()) as {
+      details?: { code?: string };
+    } | null;
+    return body?.details?.code === "C0008";
+  } catch {
+    return false;
+  }
+}
+
 export function CommentMenu({
   commentId,
+  authorId,
   isOwner,
   authorNickname,
+  isReply,
+  isPostAuthor = false,
 }: {
   commentId: number;
+  /** 대댓글인가 — 삭제 · 되돌리기 기록(GA, #619)의 is_reply. */
+  isReply: boolean;
+  /** 댓글 작성자 회원 id — 차단 대상. 차단은 댓글 1건이 아니라 이 회원 전체가 대상이다. */
+  authorId: number;
   isOwner: boolean;
   authorNickname: string;
+  /** 글쓴이가 단 댓글인가 — 글쓴이를 차단하면 이 글도 볼 수 없어 다시 읽지 않고 닫는다. */
+  isPostAuthor?: boolean;
 }) {
-  const router = useRouter();
   const demo = useIsDemoMode();
+  const { confirm, dialog } = useNativeDialog();
+  const { report, dialog: reportDialog } = useReportFlow();
+  const { block: blockMember, dialog: blockDialog } = useBlockMember();
   const [open, setOpen] = useState(false);
-  const [dialog, setDialog] = useState<ActiveDialog>(null);
   const toast = useToast();
+  // 비로그인에게는 메뉴 자체를 감춘다 — 외부 브라우저(#72)도 앱 웹뷰(#173)도 같다.
+  // 삭제 · 신고 · 차단 모두 계정이 있어야 성립하는 동작이라, 비로그인에게는 열어줄 항목이 없다.
+  const { externalBrowser, guest } = useLoginGuard();
 
-  async function confirmDelete() {
-    setDialog(null);
+  /**
+   * 삭제: 확인 알럿 → DELETE → 성공 시 목록 갱신 + "되돌리기" 토스트.
+   *
+   * 삭제해도 목록에서 빼지 않고 "삭제한 댓글입니다." 자리 표시로 바뀌며(서버가 isDeleted로 내려줌),
+   * 토스트가 떠 있는 동안 되돌리기를 누르면 복구한다(#370). 복구 가능 시간은 업스트림이 쥐고(backend#112),
+   * 토스트가 그보다 먼저 사라지므로 화면상으로는 떠 있는 동안만 복구할 수 있다.
+   */
+  async function handleDelete() {
+    const confirmed = await confirm({
+      title: "댓글 삭제",
+      // "복구할 수 없어요"는 빼 둔다 — 삭제 뒤 토스트의 [되돌리기]로 복구되니 서로 반대되는 말이 된다(QA F3-9).
+      confirmText: "삭제",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    // 예시(데모)에선 네트워크 없이 토스트만(목록 갱신/삭제 없음).
+    // 예시(데모)에선 네트워크 없이 토스트만(목록 갱신/삭제 없음) — 되돌리기도 안내만 띄운다.
     if (demo) {
-      toast.show("댓글을 삭제했습니다.");
+      toast.show("댓글을 삭제했어요", {
+        tone: "success",
+        action: {
+          label: "되돌리기",
+          onAction: () => toast.show("댓글을 복구했어요", { tone: "success" }),
+        },
+      });
       return;
     }
 
+    // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이).
     const response = await bffFetch(`/api/community/comments/${commentId}`, {
       method: "DELETE",
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
-      if (response.status === 401) {
-        postToNative({ type: OutboundMessageType.AUTH_LOGIN_PROMPT });
+    if (!response?.ok) {
+      if (response?.status === 401) {
+        requestNativeLogin("session_expired");
       }
-      toast.show("댓글 삭제에 실패했습니다.");
+      toast.show("댓글을 삭제하지 못했어요", {
+        tone: "error",
+        error: { status: response?.status },
+      });
       return;
     }
 
-    toast.show("댓글을 삭제했습니다.");
-    // 서버 렌더 목록 재요청 — 삭제된 댓글이 빠진다.
-    router.refresh();
+    track("comment_delete", { action: "delete", is_reply: isReply });
+    toast.show("댓글을 삭제했어요", {
+      tone: "success",
+      action: { label: "되돌리기", onAction: () => void handleRestore() },
+    });
+    // 목록 다시 받기 — 삭제된 댓글이 "삭제한 댓글입니다." 자리 표시로 바뀐다.
+    requestCommentRefresh();
   }
 
-  function confirmBlock() {
-    setDialog(null);
-    // FIXME(API): 차단 처리(작성자 userId) + 성공 시 해당 유저 댓글 목록에서 제거.
-    toast.show("유저를 차단했습니다.");
-  }
+  /**
+   * 되돌리기: 삭제 토스트의 "되돌리기" → PUT /restore → 성공 시 목록 갱신.
+   *
+   * 복구 가능 시간이 지났으면 업스트림 400 C0008을 BFF가 details.code로 실어 내려주므로
+   * 그때만 "시간이 지났어요"로 안내하고, 그 밖의 실패는 일반 실패 문구로 묶는다. 이미 복구된
+   * 댓글을 다시 눌러도(더블탭) 서버가 성공으로 돌려줘 같은 결과가 된다.
+   */
+  async function handleRestore() {
+    const response = await bffFetch(
+      `/api/community/comments/${commentId}/restore`,
+      { method: "PUT" },
+    ).catch(() => null);
 
-  async function confirmReport() {
-    setDialog(null);
-
-    // 예시(데모)에선 네트워크 없이 토스트만(실제 신고 없음).
-    if (demo) {
-      toast.show("댓글을 신고했습니다.");
+    if (!response) {
+      toast.show("댓글을 복구하지 못했어요", { tone: "error" });
       return;
     }
 
-    // FIXME(reason): 사유 선택 UI가 없어 항상 "SPAM"으로 보낸다. 사유 picker 추가 시 교체.
-    const response = await bffFetch("/api/community/reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        reportType: "COMMENT",
-        targetId: commentId,
-        reason: "SPAM",
-      }),
-    });
-
     if (!response.ok) {
       if (response.status === 401) {
-        postToNative({ type: OutboundMessageType.AUTH_LOGIN_PROMPT });
+        requestNativeLogin("session_expired");
+        toast.show("댓글을 복구하지 못했어요", {
+          tone: "error",
+          error: { status: response.status },
+        });
+        return;
       }
-      // 동일 대상 중복 신고는 서버가 막는다(409 가정).
+
+      const expired = await isRestoreExpired(response);
       toast.show(
-        response.status === 409
-          ? "이미 신고한 댓글이에요."
-          : "댓글 신고에 실패했습니다.",
+        expired ? "복구할 수 있는 시간이 지났어요" : "댓글을 복구하지 못했어요",
+        { tone: "error", error: { status: response.status } },
       );
       return;
     }
 
-    toast.show("댓글을 신고했습니다.");
+    track("comment_delete", { action: "undo", is_reply: isReply });
+    toast.show("댓글을 복구했어요", { tone: "success" });
+    // 목록 다시 받기 — 복구된 댓글이 다시 본문으로 돌아온다.
+    requestCommentRefresh();
+  }
+
+  /** 차단: 확인 알럿 → POST → 성공 시 목록 갱신(useBlockMember). */
+  async function handleBlock() {
+    const blocked = await blockMember(
+      { userId: authorId, nickname: authorNickname },
+      "comment_menu",
+    );
+    if (blocked) afterBlocked();
+  }
+
+  /**
+   * 차단 뒤 — 목록 다시 받기로 차단된 회원의 댓글은 placeholder로 바뀌고, 받기에 성공하면 목록이 서버 렌더도
+   * 돌려 글 전체(아래 다른 글 등)를 맞춘다.
+   * 글쓴이를 차단했으면 이 글도 열 수 없어 다시 읽으면 없는 글 안내("삭제된 게시글이에요")가 뜬다 — 지운 것처럼
+   * 읽히므로 다시 읽지 않고 차단 완료 문구만 목록에 넘기고 닫는다(닫히는 화면의 토스트는 웹뷰와 함께 사라진다).
+   */
+  function afterBlocked() {
+    if (isPostAuthor) {
+      enqueuePendingToast("유저를 차단했어요", { tone: "success" });
+      closeDetail();
+      return;
+    }
+    requestCommentRefresh();
+  }
+
+  /**
+   * 신고: useReportFlow(사유 시트 → POST) → 처리되면 목록을 다시 읽어 placeholder로 전환.
+   *
+   * 중복 신고(400 U0008)도 훅이 처리 완료로 돌려준다 — 이미 신고한 댓글이라 화면 결과가 같아야 한다.
+   */
+  async function handleReport() {
+    const reported = await report(
+      { reportType: "COMMENT", targetId: commentId, from: "comment_menu" },
+      {
+        // 완료 토스트의 [차단](#550) — 차단되면 목록을 다시 읽어 그 회원 댓글을 자리 표시로 바꾼다.
+        blockTarget: { userId: authorId, nickname: authorNickname },
+        onBlocked: afterBlocked,
+      },
+    );
+    // 예시(데모)는 네트워크 없이 안내만 하므로 서버 재조회도 하지 않는다.
+    if (reported && !demo) requestCommentRefresh();
   }
 
   const items = isOwner
-    ? [{ label: "삭제", onSelect: () => setDialog("delete") }]
+    ? [{ label: "삭제하기", ga: "menu_delete", onSelect: () => void handleDelete() }]
     : [
-        { label: "차단", onSelect: () => setDialog("block") },
-        { label: "신고", onSelect: () => setDialog("report") },
+        // 탈퇴한 회원(backend#323)은 회원 번호가 없어(0) 차단할 대상이 없다 — 신고만 남긴다.
+        ...(authorId > 0
+          ? [{ label: "차단하기", ga: "menu_block", onSelect: () => void handleBlock() }]
+          : []),
+        { label: "신고하기", ga: "menu_report", onSelect: () => void handleReport() },
       ];
+
+  if (externalBrowser || guest) {
+    return null;
+  }
 
   return (
     <div className="relative">
-      {/* ⋮ 버튼: eclipsis-vertical 16, 아이콘만, 좌우 여백 8(px-2), 높이 28(h-7) */}
+      {/* ⋮ 버튼: eclipsis-vertical 16, 아이콘만, 좌우 여백 8(px-2), 높이 28(h-7).
+          Active 상태 없음 — Default/Pressed만 (comment-reaction-styles). */}
       <button
         type="button"
+        data-ga="comment_menu"
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="댓글 메뉴"
-        className="inline-flex h-7 items-center justify-center px-2 text-reaction-bar-default-icon"
+        className={cn(COMMENT_REACTION_BUTTON, COMMENT_REACTION_ICON)}
       >
         <MoreVerticalIcon size={16} />
       </button>
@@ -137,51 +262,19 @@ export function CommentMenu({
       {open ? (
         <MenuBox placement="top-right" onClose={() => setOpen(false)}>
           {items.map((item) => (
-            <MenuItem
-              key={item.label}
-              onClick={() => {
-                setOpen(false);
-                item.onSelect();
-              }}
-            >
+            <MenuItem key={item.label} ga={item.ga} onClick={item.onSelect}>
               {item.label}
             </MenuItem>
           ))}
         </MenuBox>
       ) : null}
 
-      {/* 삭제 확인 알럿 */}
-      <ConfirmDialog
-        open={dialog === "delete"}
-        title="댓글 삭제"
-        message="삭제한 댓글은 복구할 수 없어요."
-        confirmText="삭제"
-        destructive
-        onCancel={() => setDialog(null)}
-        onConfirm={confirmDelete}
-      />
+      {/* 삭제·차단 확인 알럿(웹 단독 폴백 전용 — 앱에서는 네이티브가 그린다) */}
+      {dialog}
 
-      {/* 차단 확인 알럿 */}
-      <ConfirmDialog
-        open={dialog === "block"}
-        title={`${authorNickname}님 차단`}
-        message="차단하면 해당 유저의 글과 댓글이 보이지 않아요."
-        confirmText="차단"
-        destructive
-        onCancel={() => setDialog(null)}
-        onConfirm={confirmBlock}
-      />
-
-      {/* 신고 확인 알럿 */}
-      <ConfirmDialog
-        open={dialog === "report"}
-        title="댓글 신고"
-        message="신고된 댓글은 검토 후 처리돼요."
-        confirmText="신고"
-        destructive
-        onCancel={() => setDialog(null)}
-        onConfirm={confirmReport}
-      />
+      {/* 신고 알럿·사유 시트(웹 단독 폴백 전용 — 앱에서는 네이티브가 그린다) */}
+      {reportDialog}
+      {blockDialog}
     </div>
   );
 }

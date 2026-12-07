@@ -1,0 +1,83 @@
+import type { ReactNode } from "react";
+
+import { RefreshOnLogin } from "@/features/auth/presentation/refresh-on-login";
+import { SessionExpiredRecovery } from "@/features/auth/presentation/session-expired-recovery";
+import {
+  getBlockedMembersPageData,
+  type BlockedMembersPageDataResult,
+} from "@/features/community/application/get-blocked-members-page-data";
+import { BlockedMembersAppBar } from "@/features/community/presentation/blocked-members/blocked-members-app-bar";
+import { BlockedMembersSkeletonRows } from "@/features/community/presentation/blocked-members/blocked-members-skeleton";
+import { BlockedMembersView } from "@/features/community/presentation/blocked-members/blocked-members-view";
+import { EmptyState } from "@/shared/ui/empty-state";
+import { FeedErrorState } from "@/features/community/presentation/feed-error-state";
+import { SubviewScrollShell } from "@/features/community/presentation/subview-scroll-shell";
+import { NativePageReady } from "@/shared/lib/native-bridge";
+
+/**
+ * 차단한 회원 화면 루트 (서버 컴포넌트) — /community/blocked-users.
+ *
+ * 앱 설정의 "차단한 회원" 줄이 이 URL을 서브뷰(OPEN_SUBVIEW)로 연다. 목록은 서버에서 읽고
+ * (get-blocked-members-page-data → GET /user/block), 해제는 BlockedMembersView가 BFF로 보낸다.
+ *
+ * 분기 (알림함과 같은 방식):
+ * - guest: 로그인 전용 API를 부르지 않고 안내만. 로그인하면 SSR을 다시 돌린다(RefreshOnLogin).
+ * - session-expired: 네이티브 갱신 후 SSR 재실행(SessionExpiredRecovery).
+ * - error: 메인 피드 에러 화면(재시도 = router.refresh).
+ * 목록이 없는 분기도 앱바는 그린다(뒤로가기가 있어야 빠져나갈 수 있다).
+ *
+ * 앱에서 서브뷰로 열려 문서 스크롤이 막히므로 SubviewScrollShell이 스크롤한다(#200).
+ */
+export async function BlockedMembersScreen() {
+  const result = await getBlockedMembersPageData();
+
+  return (
+    <SubviewScrollShell className="bg-surface-container">
+      {renderContent(result)}
+    </SubviewScrollShell>
+  );
+}
+
+function renderContent(result: BlockedMembersPageDataResult): ReactNode {
+  if (result.ok) {
+    return (
+      <>
+        <BlockedMembersView initialMembers={result.members} />
+        {/* 다 그려지면 앱이 그림·글꼴을 다 받기 전에 로딩 덮개를 걷는다(jiu-jitsu-ios#261).
+            조회에 성공한 화면(빈 목록 포함)에서만 보낸다 — 만료 복구·오류·비로그인 화면은 load 때 걷힌다. */}
+        <NativePageReady />
+      </>
+    );
+  }
+
+  if (result.reason === "guest") {
+    return (
+      <>
+        <BlockedMembersAppBar />
+        <RefreshOnLogin />
+        <EmptyState title="로그인 후 이용할 수 있어요" className="pt-[35vh]" />
+      </>
+    );
+  }
+
+  if (result.reason === "session-expired") {
+    return (
+      <>
+        <BlockedMembersAppBar />
+        <SessionExpiredRecovery loading={<BlockedMembersSkeletonRows />} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <BlockedMembersAppBar />
+      {/* 앱바가 있어 뷰포트 전체 높이를 쓰면 그만큼 스크롤이 생긴다 → 60vh로 줄인다. */}
+      <FeedErrorState
+        className="min-h-[60vh]"
+        error={{ status: result.status, code: result.code }}
+      />
+    </>
+  );
+}
+

@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 
 import {
+  parsePostBody,
   parsePostId,
   requireSessionOr401,
   toErrorResponse,
+  validatePostBody,
 } from "@/app/api/community/_lib/community-route-helpers";
 import {
   createDeletePostUseCase,
   createGetPostDetailUseCase,
+  createUpdatePostUseCase,
 } from "@/features/community/application/community-use-case-factory";
+import { withoutCompetitionWhenDisabled } from "@/features/competition/application/is-competition-enabled";
 import { readSessionToken } from "@/shared/lib/auth";
 import type { ApiSuccessResponse } from "@/shared/types/api";
 
@@ -32,9 +36,12 @@ export async function GET(
   const accessToken = await readSessionToken();
 
   try {
-    const data = await createGetPostDetailUseCase(accessToken).execute(
+    const loaded = await createGetPostDetailUseCase(accessToken).execute(
       parsed.postId,
     );
+    // 목록·상세 화면과 같이, 대회 기능이 꺼진 배포에선 대회 카드를 뗀다(competitionId는 남긴다).
+    // 피드가 상세에 다녀온 글을 이 경로로 다시 읽어 카드를 갈아 끼운다(#449).
+    const [data] = withoutCompetitionWhenDisabled([loaded]);
 
     return NextResponse.json<ApiSuccessResponse<typeof data>>(
       { success: true, data },
@@ -70,5 +77,42 @@ export async function DELETE(
     );
   } catch (error) {
     return toErrorResponse(error, "delete", "게시글 삭제에 실패했습니다.");
+  }
+}
+
+/**
+ * PUT /api/community/posts/{id} — 게시글 수정(인증 필요).
+ *
+ * body: { categoryId, title, body, imageFileIdList, tags, competitionId } — 생성과 같은 형태. competitionId는 null·생략이면 대회 연결을 푼다(#417). 업스트림 PUT /board/{id}로
+ * 위임하며 imageFileIdList·tags는 "남길 전체 목록"(서버가 목록을 통째로 교체). 본인 게시글 권한은 업스트림이
+ * 최종 검사한다.
+ */
+export async function PUT(
+  request: Request,
+  ctx: RouteContext<"/api/community/posts/[id]">,
+) {
+  const { id } = await ctx.params;
+  const parsed = parsePostId(id);
+  if ("response" in parsed) return parsed.response;
+
+  const session = await requireSessionOr401();
+  if ("response" in session) return session.response;
+
+  const fields = await parsePostBody(request);
+  const invalid = validatePostBody(fields);
+  if (invalid) return invalid;
+
+  try {
+    await createUpdatePostUseCase(session.accessToken).execute(
+      parsed.postId,
+      fields,
+    );
+
+    return NextResponse.json<ApiSuccessResponse<null>>(
+      { success: true, data: null },
+      { status: 200 },
+    );
+  } catch (error) {
+    return toErrorResponse(error, "update", "게시글 수정에 실패했습니다.");
   }
 }

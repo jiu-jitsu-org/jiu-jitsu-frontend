@@ -67,16 +67,13 @@
 ```txt
 oss-frontend/src/
 ├── app/
-│   ├── service-info/
-│   │   └── page.tsx
 │   ├── styles/
+│   │   ├── motion.css         # 모션 토큰 (스프링 이징·키프레임, 손으로 관리)
 │   │   └── tokens/            # 자동 생성 (npm run tokens)
 │   │       ├── primitive.css
 │   │       ├── semantic.css
 │   │       ├── component.css
 │   │       └── theme.css
-│   ├── version-info/
-│   │   └── page.tsx
 │   ├── favicon.ico
 │   ├── globals.css
 │   ├── layout.tsx
@@ -87,21 +84,12 @@ oss-frontend/src/
 │   ├── bootstrap/
 │   │   ├── application/
 │   │   │   ├── bootstrap-use-case-factory.ts
-│   │   │   ├── get-bootstrap-info-page-data.ts
 │   │   │   └── get-bootstrap-info.ts
 │   │   ├── domain/
 │   │   │   ├── bootstrap-info.ts
 │   │   │   └── bootstrap-repository.ts
-│   │   ├── infrastructure/
-│   │   │   └── external-bootstrap-repository.ts
-│   │   └── presentation/
-│   │       ├── actions/
-│   │       │   ├── bootstrap-info-action-state.ts
-│   │       │   └── load-bootstrap-info-action.ts
-│   │       ├── README.md
-│   │       └── version-info-page.tsx
-│   └── service/
-│       └── presentation/
+│   │   └── infrastructure/
+│   │       └── external-bootstrap-repository.ts
 └── shared/
     ├── lib/
     │   └── http/
@@ -166,9 +154,8 @@ UI와 사용자 상호작용을 담당한다.
 
 현재 예시:
 
-- `bootstrap/presentation/version-info-page.tsx`
-- `bootstrap/presentation/actions/load-bootstrap-info-action.ts`
-- `bootstrap/presentation/actions/bootstrap-info-action-state.ts`
+- `community/presentation/post-detail-screen.tsx`
+- `competition/presentation/actions/set-competition-interest-action.ts`
 
 ### `src/features/[feature]/application`
 
@@ -287,6 +274,8 @@ Presentation -> Application -> Domain
 
 ## 실제 파일 흐름
 
+> 아래 예시의 `/version-info` 화면과 그 파일(`version-info-page.tsx`, `load-bootstrap-info-action.ts`, `bootstrap-info-action-state.ts`, `get-bootstrap-info-page-data.ts`)은 #512에서 지웠다. 흐름 설명용으로만 남긴다. 같은 흐름의 실제 코드: 초기 조회는 글 상세(`src/app/community/[id]/page.tsx` → `src/features/community/application/get-post-detail-page-data.ts`), Server Action은 대회 관심(`src/features/competition/presentation/actions/set-competition-interest-action.ts`).
+
 ### 초기 Server Component 조회 후 Client Component 전달
 
 `/version-info`의 첫 렌더링은 아래 흐름을 따른다.
@@ -392,6 +381,10 @@ oss-frontend/design-tokens/*.tokens.json   (Figma 내보내기 원본 = 단일 �
 
 상세 사용법은 `oss-frontend/design-tokens/README.md`를 참고한다.
 
+모션(스프링 이징·키프레임)은 색 토큰 파이프라인과 별개로
+`oss-frontend/src/app/styles/motion.css`에서 손으로 관리한다.
+Tailwind `@theme` 변수라 `ease-spring-wobbly`, `animate-balance-boing`처럼 클래스로 쓴다.
+
 ## 환경 변수 구조
 
 환경 변수 파일은 `oss-frontend/` 루트에 둔다.
@@ -456,6 +449,7 @@ src/features/product/
 - `src/app` 기반 Next.js App Router
 - `src/config/env.ts` 기반 환경 변수 관리
 - `src/shared/lib/http` 기반 공통 서버 HTTP 클라이언트
+- `src/shared/lib/time` + `src/shared/ui/server-clock` 기반 공통 상대 시간 표기 (서버 시각 기준 · 60초/포그라운드 복귀 재계산)
 - `bootstrap` feature 기반 초기 Server Component 조회 구현
 - `VersionInfoPage` Client Component와 `useActionState` 기반 Server Action 갱신 구현
 - `.env.development`, `.env.production` 기반 Base URL 분기
@@ -470,7 +464,7 @@ npm run lint
 npm run build
 ```
 
-화면 또는 사용자 동작을 바꿨다면 `/version-info?osName=ANDROID`에서 초기 렌더링과 버튼 갱신을 함께 확인한다.
+화면 또는 사용자 동작을 바꿨다면 바꾼 화면에서 초기 렌더링과 사용자 동작을 함께 확인한다.
 
 ## 참고
 

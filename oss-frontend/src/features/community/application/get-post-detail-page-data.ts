@@ -1,15 +1,38 @@
+import { cache } from "react";
+
+import { withSampleDetailBelts } from "@/features/community/application/belt-avatar-sample";
 import {
   createGetCommentsUseCase,
   createGetPostDetailUseCase,
 } from "@/features/community/application/community-use-case-factory";
-import type { Comment, CommentList } from "@/features/community/domain/comment";
+import { loadFocusedComment } from "@/features/community/application/load-focused-comment";
+import {
+  focusedThreadComment,
+  markPostAuthorComments,
+  type Comment,
+  type CommentList,
+} from "@/features/community/domain/comment";
 import type { CommentSort, PostDetail } from "@/features/community/domain/post";
+import { isDevelopmentRuntime } from "@/config/env";
 import { readSessionToken } from "@/shared/lib/auth";
 import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { withoutCompetitionWhenDisabled } from "@/features/competition/application/is-competition-enabled";
+import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
+import type { CompetitionAlertSettings } from "@/features/competition/domain/competition-alert";
 
 export type PostDetailPageData = {
   post: PostDetail;
   comments: CommentList;
+  /**
+   * 알림에서 연 댓글(#596) — 목록 맨 위에 먼저 보인다. 대댓글이면 원 댓글에 그 대댓글이 붙어 있다.
+   * 주소에 commentId가 없거나 못 읽으면(지워짐 · 숨김 · 다른 글의 댓글) null.
+   */
+  focusedComment: Comment | null;
+  /**
+   * 관심 대회 알림 설정(#375) — 글이 고른 대회 카드(post.competition, #380)의 하트로 처음 관심 등록하면 시트를 띄운다.
+   * 대회 카드가 없거나 비로그인·못 읽으면 null.
+   */
+  competitionAlertSettings: CompetitionAlertSettings | null;
 };
 
 export type PostDetailPageDataResult =
@@ -18,57 +41,99 @@ export type PostDetailPageDataResult =
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
-/** 댓글 API 미연동 시 폴백(상세만으로도 화면이 뜨도록). */
-const EMPTY_COMMENTS: CommentList = { items: [], total: 0, nextCursor: null };
-
 /**
- * 게시글 작성자가 쓴 댓글에 isPostAuthor=true를 채운다("작성자" 배지).
+ * 게시글 상세 단건 조회 — 한 요청 안에서 한 번만 나간다.
  *
- * 응답에 "댓글 작성자 == 게시글 작성자" 필드가 없어, 게시글 author id와 댓글 author id를
- * 비교해 도출한다. 대댓글까지 재귀 적용. (게시글+댓글이 함께 있는 이 레이어에서만 가능)
+ * 같은 요청에서 generateMetadata(공유 미리보기)와 페이지 본문이 각각 상세를 필요로 한다.
+ * React cache로 묶어 업스트림 호출을 한 번으로 합친다(같은 postId·토큰이면 결과 공유).
  */
-function markPostAuthorComments(
-  comments: Comment[],
-  postAuthorId: number,
-): Comment[] {
-  return comments.map((comment) => ({
-    ...comment,
-    isPostAuthor: comment.author.userId === postAuthorId,
-    replies: markPostAuthorComments(comment.replies, postAuthorId),
-  }));
-}
+export const loadPostDetail = cache(
+  (postId: number, accessToken: string | null): Promise<PostDetail> =>
+    createGetPostDetailUseCase(accessToken).execute(postId),
+);
+
+/** 댓글 API 미연동 시 폴백(상세만으로도 화면이 뜨도록). */
+const EMPTY_COMMENTS: CommentList = { items: [], hasNext: false };
 
 /**
  * 상세 화면 Server Component용 페이지 쿼리.
  *
  * 자체 BFF route로 다시 HTTP 요청하지 않고 application use case를 직접 호출한다.
  * Server Component -> Application -> Domain 계약 -> Infrastructure -> HTTP 흐름은 유지한다.
- * (bootstrap의 get-bootstrap-info-page-data 패턴)
  *
  * 세션 토큰이 있으면 함께 넘겨 viewer 상태를 채운다(비로그인도 본문 열람 가능).
  * 에러는 공통 ApiError로 정규화 → 호출부가 code로 분기(예: BOARD_NOT_FOUND → 404).
+ *
+ * sampleBelts는 `next dev`에서만 받아들인다 — 글·댓글 작성자에 예시 벨트·그랄을 얹는다(belt-avatar-sample).
+ *
+ * focusCommentId는 알림 · 푸시로 열 때 주소에 붙어 오는 댓글 번호다(#596). 댓글 첫 페이지와 같이 받는다.
  */
 export async function getPostDetailPageData(
   postId: number,
   sort: CommentSort,
+  sampleBelts = false,
+  focusCommentId: number | null = null,
 ): Promise<PostDetailPageDataResult> {
   const accessToken = await readSessionToken();
 
   try {
-    const post = await createGetPostDetailUseCase(accessToken).execute(postId);
-
+    // 글과 댓글 첫 페이지를 같이 받는다(#441) — 댓글 조회에는 글 결과가 필요 없어, 글을 기다렸다 받으면
+    // 본문이 BE 한 번만큼 늦게 완성된다(밸런스 상세와 같은 방식). 글이 실패하면(404 · 만료) 댓글 결과는 버린다.
+    // 대회 화면이 꺼진 배포에서는 대회 카드를 뗀다(competitionId는 남아 수정 때 다시 보낸다, #417).
+    const postPromise = loadPostDetail(postId, accessToken).then(
+      (loaded) => withoutCompetitionWhenDisabled([loaded])[0],
+    );
+    // 고른 대회 카드(#380)는 상세 응답에 실려 온다. 알림 설정은 카드가 있을 때만 필요해 글이 오는 대로 받는다 —
+    // 댓글을 기다리지 않는다. 덧붙는 정보라 못 읽으면 빠질 뿐이다. 글이 실패하면 아래 Promise.all이 그 실패로 끝난다.
+    const alertSettingsPromise = postPromise.then((post) =>
+      post.competition && accessToken ? loadCompetitionAlertSettings() : null,
+    );
+    // 댓글은 첫 페이지만 받는다 — 다음 페이지는 화면이 무한 스크롤로 이어 받는다(#222).
     // 댓글 목록 조회가 실패해도 게시글 상세는 보이도록 빈 목록으로 폴백(graceful degradation).
-    const comments = await createGetCommentsUseCase(accessToken)
-      .execute(postId, sort)
-      .catch(() => EMPTY_COMMENTS);
+    // 알림에서 연 댓글도 같이 받는다(#596) — 덧붙는 정보라 못 읽으면 빠질 뿐이다.
+    const [post, comments, competitionAlertSettings, focusedThread] =
+      await Promise.all([
+        postPromise,
+        createGetCommentsUseCase(accessToken)
+          .execute(postId, sort)
+          .catch(() => EMPTY_COMMENTS),
+        alertSettingsPromise,
+        loadFocusedComment(postId, focusCommentId, sort, accessToken),
+      ]);
 
     // 게시글 작성자 본인이 단 댓글에 "작성자" 배지를 채운다(응답에 직접 필드가 없어 id 비교로 도출).
     const commentsWithAuthor: CommentList = {
       ...comments,
       items: markPostAuthorComments(comments.items, post.author.userId),
     };
+    const focusedComment = focusedThread
+      ? markPostAuthorComments(
+          [focusedThreadComment(focusedThread)],
+          post.author.userId,
+        )[0]
+      : null;
 
-    return { ok: true, data: { post, comments: commentsWithAuthor } };
+    if (sampleBelts && isDevelopmentRuntime()) {
+      const sample = withSampleDetailBelts(post, commentsWithAuthor.items);
+      return {
+        ok: true,
+        data: {
+          post: sample.post,
+          comments: { ...commentsWithAuthor, items: sample.comments },
+          focusedComment,
+          competitionAlertSettings,
+        },
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        post,
+        comments: commentsWithAuthor,
+        focusedComment,
+        competitionAlertSettings,
+      },
+    };
   } catch (error) {
     const apiError = toApiError(error);
 

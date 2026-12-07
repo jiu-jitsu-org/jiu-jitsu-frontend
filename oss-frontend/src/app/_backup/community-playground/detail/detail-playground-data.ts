@@ -15,26 +15,27 @@ export const MOCK_POST_BASE: PostDetail = {
   title: "제목 제목 제목 제목 제목 제목 제목 제목 제목 제목 제목 제목",
   body: "본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문\n본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문 본문",
   images: [],
-  tags: [
-    { id: 1, name: "드릴" },
-    { id: 2, name: "서브미션" },
-    { id: 3, name: "드릴2" },
-  ],
-  counts: { comments: 0, likes: 0 },
+  tags: ["드릴", "서브미션", "드릴2"],
+  counts: { comments: 0, likes: 0, saves: 1 },
   views: 0,
-  // 활성(좋아요/북마크) 상태 디자인 확인용으로 true.
-  viewer: { liked: true, bookmarked: true, commented: false, isOwner: false },
+  // 활성(좋아요/북마크/댓글) 상태 디자인 확인용으로 true.
+  viewer: {
+    liked: true,
+    bookmarked: true,
+    commented: true,
+    isOwner: false,
+  },
   createdAt: "2025-09-18T16:15:00+09:00",
   updatedAt: "2025-09-18T17:00:00+09:00",
   edited: true,
   noticeEnabled: true,
+  competitionId: null,
 };
 
 /** 댓글 없음(빈 상태). */
 export const MOCK_COMMENTS_EMPTY: CommentList = {
   items: [],
-  total: 0,
-  nextCursor: null,
+  hasNext: false,
 };
 
 /** 사진 변형용 이미지(여러 장 → 대표 1장만 노출, +N은 임시 숨김). */
@@ -61,6 +62,9 @@ function makeReply(id: number): Comment {
     liked: false,
     replyCount: 1,
     replied: false,
+    isDeleted: false,
+    isReported: false,
+    isBlocked: false,
     replies: [],
   };
 }
@@ -80,6 +84,9 @@ const MOCK_COMMENT_ITEMS: Comment[] = [
     liked: false,
     replyCount: 0,
     replied: false,
+    isDeleted: false,
+    isReported: false,
+    isBlocked: false,
     replies: [],
   },
   {
@@ -95,6 +102,9 @@ const MOCK_COMMENT_ITEMS: Comment[] = [
     liked: false,
     replyCount: 1,
     replied: false,
+    isDeleted: false,
+    isReported: false,
+    isBlocked: false,
     replies: [],
   },
   {
@@ -109,6 +119,9 @@ const MOCK_COMMENT_ITEMS: Comment[] = [
     liked: true,
     replyCount: 1,
     replied: false,
+    isDeleted: false,
+    isReported: false,
+    isBlocked: false,
     replies: [],
   },
   {
@@ -124,6 +137,9 @@ const MOCK_COMMENT_ITEMS: Comment[] = [
     replyCount: 4,
     // 내가 단 대댓글이 있는 케이스 → 답글 아이콘 fill + 카운트
     replied: true,
+    isDeleted: false,
+    isReported: false,
+    isBlocked: false,
     // 대댓글 4개 → 최초 2개 노출 + "대댓글 2개 더보기"
     replies: [makeReply(101), makeReply(102), makeReply(103), makeReply(104)],
   },
@@ -131,6 +147,5 @@ const MOCK_COMMENT_ITEMS: Comment[] = [
 
 export const MOCK_COMMENTS_LIST: CommentList = {
   items: MOCK_COMMENT_ITEMS,
-  total: MOCK_COMMENT_ITEMS.length,
-  nextCursor: null,
+  hasNext: false,
 };

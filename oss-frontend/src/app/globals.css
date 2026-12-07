@@ -6,12 +6,104 @@
 @import "./styles/tokens/component.css";
 @import "./styles/tokens/theme.css";
 
+/* 모션 토큰 (손으로 관리 — 스프링 이징·키프레임) */
+@import "./styles/motion.css";
+
 @theme inline {
   --font-sans:
     "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
   --font-mono:
     "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+
+  /* 타이포 스케일 — 크기·행간·굵기가 한 벌로 묶인 디자인 시스템 이름을 그대로 클래스로 쓴다.
+     (`text-sm font-medium leading-[21px]`처럼 매번 조합하면 화면마다 굵기가 어긋난다)
+
+     디자인 표에는 Regular(400)이 없다 — 본문은 Medium 500, 제목·버튼은 Semibold 600뿐이다.
+
+     행간이 "Auto"인 항목은 px로 고정했다. Pretendard를 셀프 호스팅하지 않아(font-family 이름만
+     선언) `line-height: normal`이 실제 폴백 폰트(iOS -apple-system 등)에 따라 갈리기 때문이다.
+     고정값은 그 크기의 현재 렌더값을 그대로 옮긴 것이라 치환해도 화면이 움직이지 않는다.
+     두 줄 이상 변형(Multi-line)이 따로 정의된 이름은 디자인이 준 값을 그대로 썼다. */
+
+  /* Display 1: Semibold 30 / 행간 40. 온보딩·성공/실패 등 주목도 높은 화면의 핵심 메시지.
+     40은 디자인의 두 줄 이상(Multi-line) 값이다. */
+  --text-display-1: 1.875rem;
+  --text-display-1--line-height: 2.5rem;
+  --text-display-1--font-weight: 600;
+
+  /* Title 1: Semibold 22 / 행간 32(Multi-line 값). 페이지·화면 최상위 타이틀. */
+  --text-title-1: 1.375rem;
+  --text-title-1--line-height: 2rem;
+  --text-title-1--font-weight: 600;
+
+  /* Title 2: Semibold 20. 디자인 행간 Auto → 28 고정. 알럿·바텀시트 제목. */
+  --text-title-2: 1.25rem;
+  --text-title-2--line-height: 1.75rem;
+  --text-title-2--font-weight: 600;
+
+  /* Title 3: Semibold 18. 디자인 행간 Auto → 28 고정. */
+  --text-title-3: 1.125rem;
+  --text-title-3--line-height: 1.75rem;
+  --text-title-3--font-weight: 600;
+
+  /* Body M: Pretendard Medium 16 / 행간 24(Multi-line 값). 일반 본문·주요 설명문.
+     24는 이 크기의 현재 렌더값과도 같다. */
+  --text-body-m: 1rem;
+  --text-body-m--line-height: 1.5rem;
+  --text-body-m--font-weight: 500;
+
+  /* Body S: Pretendard Medium 14 / 행간 21(Multi-line 값). 부가 설명·세부 안내문 */
+  --text-body-s: 0.875rem;
+  --text-body-s--line-height: 1.3125rem;
+  --text-body-s--font-weight: 500;
+
+  /* Label M: Medium 12. 디자인 행간 Auto → 16 고정. 날짜·태그·카운터 등 한 줄 라벨.
+     두 줄 이상 넘어가는 작은 설명문은 디자인상 행간 18이라, 그런 사용처가 생기면
+     --text-label-m-multiline을 따로 추가한다(지금은 전부 한 줄이라 두지 않는다).
+     Label S(10)는 디자인이 "거의 사용 안 함"으로 둬 실사용이 생길 때 추가한다. */
+  --text-label-m: 0.75rem;
+  --text-label-m--line-height: 1rem;
+  --text-label-m--font-weight: 500;
+
+  /* Button L: Semibold 18. 디자인 행간 Auto → 28 고정. 주요 CTA 버튼. */
+  --text-button-l: 1.125rem;
+  --text-button-l--line-height: 1.75rem;
+  --text-button-l--font-weight: 600;
+
+  /* Button M: Semibold 16. 디자인 행간 Auto → 24 고정.
+     버튼은 높이가 고정(38·51 등)이라 행간이 레이아웃을 바꾸지 않는다. */
+  --text-button-m: 1rem;
+  --text-button-m--line-height: 1.5rem;
+  --text-button-m--font-weight: 600;
+
+  /* Button S: Pretendard Semibold 12 / 행간 14.
+     행간 14는 버튼 최소 높이 30 = 상하 패딩 8 + 14에서 역산한 값이다. */
+  --text-button-s: 0.75rem;
+  --text-button-s--line-height: 0.875rem;
+  --text-button-s--font-weight: 600;
+
+  /* 모서리 — Figma에서 쓰는 숫자를 그대로 이름으로 쓴다(`rounded-10` = 10px).
+     Tailwind 기본(rounded-lg 8 · xl 12 · 2xl 16)과 값이 달라 화면마다 `rounded-[10px]`처럼
+     직접 적던 값을 모았다. 10: 작은·중간 버튼, 틴트 아이콘 버튼 / 15: 큰 버튼·입력칸·토스트 /
+     20: 대화상자·아래에서 올라오는 시트. */
+  --radius-10: 10px;
+  --radius-15: 15px;
+  --radius-20: 20px;
+}
+
+/* 토스트 — Figma에 아직 없는 색(임시). Figma 변수에 추가해 내보내면 이 블록을 지우고
+   생성된 토큰을 쓴다. 이름은 Figma에 그대로 옮길 수 있게 toast/… 규칙을 따른다.
+   주의(warning) 노랑은 기본 팔레트에도 없어 값을 직접 적었다 — Figma에 primitive부터 만들어야 한다. */
+@theme inline {
+  --color-toast-strong-background: var(--cool-gray-900);
+  --color-toast-action-text: var(--blue-300);
+  --color-toast-action-pressed-bg: var(--surface-on-dark-pressed-bg);
+  --color-toast-icon-success: var(--blue-300);
+  --color-toast-icon-info: var(--icon-subtle);
+  --color-toast-icon-warning: #ffc233;
+  --color-toast-icon-error: var(--error);
+  --color-toast-icon-mark: var(--icon-primary);
 }
 
 html {
@@ -19,7 +111,36 @@ html {
   overscroll-behavior: none;
 }
 
+/* 안전 영역(상태바·홈 막대 자리) — env(safe-area-inset-*)를 직접 쓰지 말고 이 변수를 쓴다(ESLint로 막음).
+   iOS 웹뷰는 env()를 문서를 다 불러온 뒤에도 0으로 두다가 나중에 채우는 때가 있어(WebKit 191872), 첫 화면의
+   헤더가 상태바 밑에 붙었다가 내려왔다. 앱은 값을 문서 시작 때 --app-safe-area-inset-*로 넣어 주므로(jiu-jitsu-ios#318)
+   그 값을 먼저 쓰고, 없으면(브라우저·구버전 앱) env()로 돌아간다. 값은 웹뷰가 실제로 겹치는 만큼이라 env()와 뜻이 같다. */
+:root {
+  --safe-area-top: var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-area-bottom: var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+/* 화면 폭 상한 — 폴드 안쪽·가로·태블릿처럼 넓은 화면에서도 폰 폭 한 줄을 가운데 두고, 양옆은 바탕색으로 비운다.
+   폰(480 이하)에서는 상한에 닿지 않아 전과 똑같다. 화면 폭(vw)으로 크기를 재던 곳은 --app-col-w(한 줄 폭)를 쓴다.
+   fixed 요소는 body가 아니라 화면에 붙으므로 둘 중 하나로 줄에 맞춘다:
+   - 화면을 가로로 덮는 셸·시트: mx-auto max-w-[var(--app-max-w)]
+   - 가장자리에서 띄우는 버튼·토스트: --app-gutter(줄 바깥 양옆 빈 폭) + 여백. %라서 fixed 요소에만 쓴다(기준 = 화면 폭).
+   사진 크게 보기·사진 편집처럼 화면을 통째로 덮는 어두운 판은 그대로 화면 전체를 쓴다.
+   일부러 넓게 쓰는 화면(/ds, 약관·공지처럼 자체 폭 768을 쓰는 글 화면)은 .app-wide-page를 두면 상한이 풀린다. */
+:root {
+  --app-max-w: 480px;
+  --app-col-w: min(100vw, var(--app-max-w));
+  --app-gutter: max(0px, (100% - var(--app-max-w)) / 2);
+}
+
+html:has(.app-wide-page) {
+  --app-max-w: 100vw;
+}
+
 body {
+  width: 100%;
+  max-width: var(--app-max-w);
+  margin-inline: auto;
   background: var(--background-default);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -28,9 +149,83 @@ body {
   overscroll-behavior: none;
 }
 
-/* 커뮤니티 메인 피드 리스트에서만 오버스크롤 바운스 허용.
-   피드는 문서 레벨로 스크롤되므로 해당 페이지가 떠 있을 때만 html/body의 차단을 해제한다. */
+/* 토스트 하단 여백 — 기본은 화면 하단에서 16.
+   댓글 입력 바가 있는 화면(상세)에서는 바(69 + safe-area) 위로 16 띄워 가리지 않게 한다.
+   토스트는 body 직속 fixed라 부모 레이아웃이 위치를 알려줄 수 없어 html 레벨 변수로 전달한다. */
+:root {
+  --toast-bottom-inset: 16px;
+}
+
+html:has(.toast-inset-comment-bar) {
+  --toast-bottom-inset: 85px;
+}
+
+/* 대회 상세 아래 상태 버튼 바(버튼 51 + 위아래 20, 위 안내 글이 있으면 + 26) 위로 16. */
+html:has(.toast-inset-bottom-bar) {
+  --toast-bottom-inset: 87px;
+}
+
+html:has(.toast-inset-bottom-bar-note) {
+  --toast-bottom-inset: 113px;
+}
+
+/* 홈 흰 판(칩 줄 + 목록)이 밸런스 게임 띠 바로 뒤면 둥근 위 모서리로 띠 아래쪽 20px을 덮고 올라온다 — 피드가 한 층
+   위로 읽히게. 띠가 없으면(게임 없음 · 못 읽음) 그냥 이어 붙는다. 띠는 덮이는 만큼 아래를 더 비워 둔다(pb-8). */
+.home-band + .home-sheet {
+  margin-top: -20px;
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+}
+
+/* 앱 머리줄 뒤까지 깔린 웹(홈 · 대회 탭, jiu-jitsu-ios 상단 블러)의 위쪽 자리. 앱이 문서 시작 때 머리줄 높이(상태바 포함)를
+   --app-header-obscured-top으로 넣는다 — 맨 위를 그만큼 비우고(.top-glass-spacer) 붙는 줄을 그 아래에 붙인다.
+   앱이 넣지 않으면(옛 앱 · 브라우저) 0이라 지금 그대로다. */
+:root {
+  --top-glass-offset: var(--app-header-obscured-top, 0px);
+}
+
+.top-glass-spacer {
+  height: var(--top-glass-offset);
+}
+
+/* 붙는 줄(홈 칩 줄 · 대회 필터 줄) 뒤 유리 면(TopGlass) — 반투명 목록 바탕 + 흐림. 앱 머리줄 높이만큼 위로 늘여
+   머리줄 뒤까지 한 장으로 덮고, 아래 끝 16px은 완만한 곡선(ease)으로 지워 선 없이 목록으로 녹아든다(대회 필터 줄과 같은 곡선).
+   세기는 --top-glass-tint(바탕이 덮는 비율) · --top-glass-blur(흐림)로 정한다. 흐림이 없는 브라우저는 바탕만 남는다.
+   바탕은 중간(84%)으로 둔다 — 더 옅으면 검은 배너가 지날 때 머리줄까지 탁한 회색으로 번진다(대회 필터 줄에서 거절된 모습). */
+.top-glass {
+  --top-glass-tint: 84%;
+  --top-glass-blur: 24px;
+  position: absolute;
+  inset-inline: 0;
+  top: calc(-1 * var(--top-glass-offset));
+  pointer-events: none;
+  background-color: color-mix(
+    in srgb,
+    var(--surface-container) var(--top-glass-tint),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--top-glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--top-glass-blur)) saturate(180%);
+  --top-glass-fade: linear-gradient(
+    to bottom,
+    black calc(100% - 16px),
+    rgb(0 0 0 / 0.92) calc(100% - 13px),
+    rgb(0 0 0 / 0.75) calc(100% - 10px),
+    rgb(0 0 0 / 0.5) calc(100% - 7px),
+    rgb(0 0 0 / 0.27) calc(100% - 5px),
+    rgb(0 0 0 / 0.1) calc(100% - 2px),
+    transparent
+  );
+  -webkit-mask-image: var(--top-glass-fade);
+  mask-image: var(--top-glass-fade);
+}
+
+/* 앱의 당겨서 새로고침이 붙는 화면(커뮤니티 메인 피드·대회 탭·게시글 상세)에서만 오버스크롤 바운스 허용.
+   목록은 문서 레벨로 스크롤되므로 해당 페이지가 떠 있을 때만 html/body의 차단을 해제한다.
+   상세는 고정 셸 안에서 본문만 스크롤되지만, 맨 위에서 당기면 문서로 이어져 같은 띠가 보인다(#432). */
 html:has(.feed-bounce-scroll),
-body:has(.feed-bounce-scroll) {
+body:has(.feed-bounce-scroll),
+html:has(.detail-pull-refresh),
+body:has(.detail-pull-refresh) {
   overscroll-behavior: auto;
 }

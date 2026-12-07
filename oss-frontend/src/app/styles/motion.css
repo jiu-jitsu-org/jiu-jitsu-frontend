@@ -1,0 +1,1611 @@
+/* 모션 토큰 — 스프링 이징과 키프레임.
+
+   색 토큰(tokens/*.css)과 달리 손으로 관리한다(Figma 내보내기 대상이 아니다).
+   Tailwind 테마 변수라 `ease-spring-wobbly`, `animate-balance-boing`처럼 클래스로 쓴다.
+
+   스프링을 cubic-bezier가 아니라 linear()로 두는 이유: 베지어는 한 번만 넘쳤다 돌아오지만
+   감쇠 스프링은 여러 번 출렁이며 잦아든다 — "쫀득함"이 그 잔진동에서 나온다.
+   값은 감쇠 조화 진동 x(t) = 1 − e^(−ζωt)(cos ω_d t + (ζω/ω_d) sin ω_d t)를 37점 샘플링한 것이고,
+   ω는 t=1에서 진폭이 0.5% 아래로 잦아들도록 잡았다. 그래서 duration이 곧 "멈추는 시각"이다.
+   ζ(감쇠비)만 다르다 — 작을수록 더 많이, 더 크게 출렁인다. */
+@theme {
+  /* ζ=0.3 — 크게 넘치고(최대 1.37) 두세 번 출렁인다. 크기·막대처럼 "튕겨야 하는" 것에. */
+  --ease-spring-wobbly: linear(
+    0,
+    0.107,
+    0.37,
+    0.694,
+    0.998,
+    1.225,
+    1.348,
+    1.369,
+    1.309,
+    1.201,
+    1.08,
+    0.973,
+    0.899,
+    0.865,
+    0.867,
+    0.895,
+    0.938,
+    0.983,
+    1.019,
+    1.043,
+    1.051,
+    1.047,
+    1.035,
+    1.018,
+    1.002,
+    0.99,
+    0.983,
+    0.981,
+    0.983,
+    0.989,
+    0.995,
+    1.001,
+    1.005,
+    1.007,
+    1.007,
+    1.006,
+    1
+  );
+
+  /* ζ=0.4 — 한 번 크게(최대 1.25) 넘치고 빨리 잦아든다. 작은 강조(숫자 팝)에. */
+  --ease-spring-bouncy: linear(
+    0,
+    0.061,
+    0.215,
+    0.421,
+    0.642,
+    0.847,
+    1.019,
+    1.144,
+    1.22,
+    1.252,
+    1.246,
+    1.214,
+    1.164,
+    1.109,
+    1.054,
+    1.008,
+    0.972,
+    0.949,
+    0.937,
+    0.936,
+    0.943,
+    0.954,
+    0.968,
+    0.982,
+    0.995,
+    1.005,
+    1.011,
+    1.015,
+    1.016,
+    1.015,
+    1.013,
+    1.009,
+    1.006,
+    1.002,
+    1,
+    0.998,
+    1
+  );
+
+  /* ζ=0.55 — 한 번 살짝(최대 1.13) 넘치고 차분히 자리 잡는다. 바닥에서 솟는 덩어리(결과 남기기 단상)에. */
+  --ease-spring-soft: linear(
+    0,
+    0.034,
+    0.123,
+    0.246,
+    0.386,
+    0.53,
+    0.667,
+    0.789,
+    0.894,
+    0.978,
+    1.041,
+    1.085,
+    1.112,
+    1.125,
+    1.126,
+    1.118,
+    1.105,
+    1.088,
+    1.07,
+    1.052,
+    1.036,
+    1.021,
+    1.009,
+    0.999,
+    0.992,
+    0.988,
+    0.985,
+    0.984,
+    0.984,
+    0.986,
+    0.988,
+    0.99,
+    0.992,
+    0.994,
+    0.996,
+    0.998,
+    1
+  );
+
+  /* ζ=0.7 — 거의 넘치지 않고(최대 1.05) 한 번에 자리 잡는다. 미끄러지는 위치 이동(탭 밑줄)에. */
+  --ease-spring-gentle: linear(
+    0,
+    0.022,
+    0.081,
+    0.163,
+    0.258,
+    0.36,
+    0.462,
+    0.559,
+    0.649,
+    0.73,
+    0.801,
+    0.861,
+    0.911,
+    0.951,
+    0.983,
+    1.007,
+    1.024,
+    1.035,
+    1.042,
+    1.045,
+    1.046,
+    1.044,
+    1.041,
+    1.037,
+    1.033,
+    1.028,
+    1.023,
+    1.019,
+    1.015,
+    1.011,
+    1.008,
+    1.006,
+    1.003,
+    1.002,
+    1,
+    0.999,
+    1
+  );
+
+  /* 넘침 없는 감속 — 화면 밖에서 들어오는 시트·알림 띠처럼 "차분히 올라오는" 것에. */
+  --ease-smooth-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* 밸런스 게임 선택지 — 고른 캐릭터: 웅크렸다(12%) 쭉 늘며 솟았다가(30%) 납작하게 착지(48%). */
+  --animate-balance-boing: balance-boing 800ms ease-out both;
+  /* 밸런스 판 문구 — 밀려날 때(18→16)·되돌아올 때(16→18) 글자 크기가 끊기지 않게 이어 준다(16/18 비율). */
+  --animate-balance-text-shrink: balance-text-shrink 500ms var(--ease-smooth-out);
+  --animate-balance-text-grow: balance-text-grow 500ms var(--ease-smooth-out);
+  /*
+    밸런스 게임 선택지 — 투표 전 대기: A·B가 8초 동안 맞붙는다(솟기·움찔·맞붙어 떨기·연타·반격).
+    곡선은 칸마다 따로 걸린다. ease-out은 칸이 시작될 때마다 속도가 툭 튀어 프레임이 멀쩡해도 끊겨 보인다(#317).
+  */
+  --animate-balance-idle-a: balance-idle-a 8000ms ease-in-out infinite;
+  --animate-balance-idle-b: balance-idle-b 8000ms ease-in-out infinite;
+  /* 같은 8초 박자의 눈동자 — 노려볼 때는 상대 쪽에 박히고, 밀릴 때는 위아래로 굴러다닌다. */
+  --animate-balance-pupil-a: balance-pupil-a 8000ms ease-in-out infinite;
+  --animate-balance-pupil-b: balance-pupil-b 8000ms ease-in-out infinite;
+  /* 같은 8초 박자의 띠 물들기 — 기세를 잡은 동안 그쪽 띠가 진해진다. */
+  --animate-balance-tone-a: balance-tone-a 8000ms ease-in-out infinite;
+  --animate-balance-tone-b: balance-tone-b 8000ms ease-in-out infinite;
+  /*
+    밸런스 게임 선택지 — 고른 뒤: 고른 쪽은 부풀어 상대를 노려보고(gloat), 밀려난 쪽은 그 순간 움츠러든다
+    (cower). 같은 3.2초 박자라 둘이 맞물린다. 고르는 순간의 보잉(0.8초)이 끝난 뒤에 시작한다.
+  */
+  --animate-balance-gloat-a: balance-gloat-a 3200ms ease-in-out 800ms infinite;
+  --animate-balance-gloat-b: balance-gloat-b 3200ms ease-in-out 800ms infinite;
+  --animate-balance-cower-a: balance-cower-a 3200ms ease-in-out 800ms infinite;
+  --animate-balance-cower-b: balance-cower-b 3200ms ease-in-out 800ms infinite;
+  /* 밸런스 게임 진행률 fill — 처음 나타날 때 0에서 부드럽게 차오른다(이후 변경은 transition). */
+  --animate-balance-fill-in: balance-fill-in 1000ms var(--ease-spring-gentle);
+  --animate-balance-fill-in-content: balance-fill-in-content 1000ms
+    var(--ease-spring-gentle);
+
+  /* 리액션(좋아요·저장) — 켜지는 순간 아이콘이 움츠렸다(15%) 톡 부풀고(45%) 출렁이며 제자리. */
+  --animate-reaction-pop: reaction-pop 500ms ease-out both;
+  /* 댓글 등록 성공 — 종이비행기가 오른쪽 위로 날아갔다가 왼쪽 아래에서 다시 들어온다. */
+  --animate-comment-send-fly: comment-send-fly 500ms ease-out both;
+
+  /* 남은 시간 숫자 — 바뀐 자리만 옛 숫자가 위로 빠지고 새 숫자가 아래에서 올라온다(#310).
+     두 숫자가 같은 시간·같은 곡선으로 한 띠처럼 붙어 움직이고, 끝에서 부드럽게 멈춘다 — 출렁임(스프링)은
+     큰 경기 시계에서 숫자가 칸 밖으로 넘쳤다 돌아와 어수선해 보여 뺐다. 들고 나며 옅어져 칸 끝이 칼같이 잘리지 않는다.
+     both로 끝 모습을 붙잡아 숫자의 GPU 레이어를 남겨 둔다 — 매초 바뀌는 숫자라, 레이어를 풀면 초마다
+     판을 다시 그려 오히려 무거워진다(#317 측정: 대기 8초 배치 재계산 8→24회). */
+  --animate-digit-roll-in: digit-roll-in 420ms var(--ease-smooth-out) both;
+  --animate-digit-roll-out: digit-roll-out 420ms var(--ease-smooth-out) both;
+  /* 탭 패널 — 옮겨 간 쪽에서 살짝(--tab-shift) 밀려 들어온다. */
+  --animate-tab-panel-in: tab-panel-in 300ms ease-out both;
+  /* 글쓰기 버튼 — 놓을 때 연필이 좌우로 한 번 흔들린다. */
+  --animate-pen-wiggle: pen-wiggle 500ms ease-out both;
+  /* 글쓰기 카테고리 줄 — 고르지 않고 등록을 누르면 옆으로 살짝 한 번 흔들려 "여기를 고르세요"를 알린다(#397).
+     같은 모양을 이름만 둘로 두고 누를 때마다 번갈아 건다 — 이름이 바뀌어야 처음부터 다시 재생된다. */
+  --animate-nudge-x: nudge-x 500ms ease-out;
+  --animate-nudge-x-alt: nudge-x-alt 500ms ease-out;
+  /* 남은 시간 시계 — 초마다 째깍 기울었다(--tick-dir 방향) 출렁이며 제자리. 좌우를 번갈아 흔든다. */
+  --animate-timer-tick: timer-tick 600ms ease-out both;
+  /* 남은 시간 — 초가 바뀔 때마다 배지(상세)·줄(리스트)이 살짝 부풀었다 돌아온다.
+     같은 모양의 키프레임을 이름만 둘로 두고 초마다 번갈아 건다 — 이름이 바뀌어야 브라우저가
+     애니메이션을 처음부터 다시 재생한다(다시 마운트하면 안의 숫자 굴림이 끊긴다). */
+  --animate-tick-bump: tick-bump 500ms var(--ease-spring-bouncy);
+  --animate-tick-bump-alt: tick-bump-alt 500ms var(--ease-spring-bouncy);
+  /* 드롭다운 메뉴 — 트리거 쪽에서 --menu-shift만큼 떨어진 곳부터 차분히 미끄러져 나타난다. */
+  --animate-menu-slide-in: menu-slide-in 260ms var(--ease-smooth-out) both;
+  /* 드롭다운 메뉴 닫힘 — 들어온 길(--menu-shift)로 되돌아가며 옅어진다. 끝나면 호출부가 DOM에서 뺀다. */
+  --animate-menu-slide-out: menu-slide-out 200ms ease-in both;
+  /* 알림 켜기 — 종이 꼭대기를 축으로 좌우로 땡그랑 흔들린다. */
+  --animate-bell-ring: bell-ring 700ms ease-out both;
+  /* 댓글 빈 상태 — 오스 손이 손목을 축으로 딸랑딸랑 두 번 흔들리고 멈춘다(반복 없음).
+     문구가 떠오르는 rise-in(280ms)이 끝난 뒤 시작한다. */
+  --animate-oss-wave: oss-wave 1000ms ease-out 320ms both;
+  /* 알림 끄기 — 종이 움츠렸다 출렁이며 돌아온다. */
+  --animate-bell-mute: bell-mute 500ms ease-out both;
+  /* 대회 상세 일정의 지금 단계 점 — 후광이 두 번 연달아 퍼지고(띠용띠용) 잠깐 쉰다. 점이 화면 밖이면 멈춘다. */
+  --animate-schedule-ripple: schedule-ripple 2400ms ease-out infinite;
+  /* 대회 줄 HOT 불꽃 — 불꽃 전체가 밑동을 축으로 일렁이고, 노란 속불은 다른 박자로 깜빡이고, 위에 겹친 주황 불꽃이
+     옅어졌다 짙어져 빨강 ↔ 주황 사이를 오간다. 세 박자가 어긋나 같은 모양이 되풀이되지 않는다.
+     색은 겹친 불꽃의 투명도만 움직여 바꾼다(채우기 색을 움직이면 매 프레임 다시 칠한다). 불꽃이 화면 밖이면 멈춘다. */
+  --animate-flame-sway: flame-sway 1600ms ease-in-out infinite;
+  --animate-flame-flicker: flame-flicker 1100ms ease-in-out infinite;
+  --animate-flame-glow: flame-glow 2300ms ease-in-out infinite;
+  /* 대회 줄 HOT 표시 — 한 자리에 겹친 불꽃(약 2.4초)과 HOT 글자(약 0.9초)가 위로 넘기듯 번갈아 나온다.
+     둘이 같은 4초 박자를 나눠 써서 언제나 하나만 보인다. 자리가 화면 밖이면 멈춘다. */
+  --animate-hot-swap-flame: hot-swap-flame 4000ms ease-in-out infinite;
+  --animate-hot-swap-text: hot-swap-text 4000ms ease-in-out infinite;
+
+  /* 결과 남기기 단상 — 버튼(바닥) 아래에서 솟아오르며 살짝 튀고 자리 잡는다. 호출부가 칸마다 늦춰 2 → 1 → 3 순서로 솟게 한다.
+     늦춰 둔 동안은 backwards가 첫 장면(바닥 아래)으로 숨겨 두고, 끝난 뒤엔 아무것도 남기지 않는다. */
+  --animate-podium-rise: podium-rise 500ms var(--ease-spring-soft) backwards;
+
+  /* 추가되는 작은 조각(사진 썸네일·태그 칩) — 작게 시작해 톡 부풀며 자리 잡는다. */
+  --animate-pop-in: pop-in 400ms var(--ease-spring-bouncy) both;
+  /* 지워지는 작은 조각 — 줄어들며 사라진다. 끝나면 호출부가 DOM에서 뺀다. */
+  --animate-shrink-out: shrink-out 220ms ease-in both;
+  /* fade-in 계열(fade-in·overlay-in·spinner-in·image-in)은 끝 모습이 원래 모습이라 backwards로 둔다.
+     both로 끝 모습을 붙잡으면 끝난 뒤에도 GPU 레이어가 남아, 피드 사진처럼 쌓이는 곳에서 스크롤할수록
+     레이어가 늘어난다(#317). 늦춰 둔 동안(spinner-in)은 backwards가 첫 장면(투명)으로 숨겨 둔다. */
+  /* 짧은 등장(불러오는 중·목록 끝·다시 시도) — 제자리에서 옅게 나타난다. */
+  --animate-fade-in: fade-in 200ms ease-out backwards;
+  /* 바텀시트 — 나타나는 순간 화면 아래에서 올라온다(iOS 시트 곡선). 감속이 앞에 몰린 ease-smooth-out 500ms는 처음 100ms에
+     2/3가 올라와 툭 뜨는 것처럼 보였다. 끝난 뒤엔 아무것도 남기지 않는다(backwards) — 닫힐 때 전환이 이어받는다. */
+  --animate-sheet-up: sheet-up 450ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  /* 바텀시트 딤 — 시트와 함께 옅게 깔린다. */
+  --animate-scrim-in: fade-in 300ms ease-out backwards;
+  /* 화면을 덮는 판(사진 크게 보기·자르기) — 천천히 덮는다. 0.2초는 빠르다는 피드백으로 0.35초. */
+  --animate-overlay-in: fade-in 350ms ease-out backwards;
+  /* 빈 화면 — 8px 아래에서 올라오며 나타난다. */
+  --animate-rise-in: rise-in 280ms var(--ease-smooth-out) both;
+  /* 피드 카드 — rise-in과 같은 움직임이되 끝난 뒤 아무것도 남기지 않는다(backwards).
+     both로 남긴 transform은 카드 안 fixed 요소(메뉴 바깥 판·확인 창·시트)의 기준 상자가 되어
+     화면 대신 카드에 갇힌다. 늦춰 둔 동안은 backwards가 첫 장면(투명)으로 숨겨 둔다. */
+  --animate-feed-rise-in: rise-in 280ms var(--ease-smooth-out) backwards;
+  /* 불러온 답글 — rise-in보다 느리게, 호출부가 0.1초씩 늦춰 차례로 올라오게 한다. */
+  --animate-reply-rise-in: rise-in 450ms var(--ease-smooth-out) both;
+  /* 펼쳐 여는 검색칸(대회 검색) — 돋보기 아래에서 살짝 내려오며 나타난다. 끝난 뒤 transform을 남기지 않는다(backwards). */
+  --animate-search-drop-in: search-drop-in 500ms var(--ease-smooth-out)
+    backwards;
+  /* 스피너 — 0.15초 늦게 옅게 나타난다. 빨리 끝나는 로딩에서는 아예 보이지 않아 깜빡이지 않는다. */
+  --animate-spinner-in: fade-in 200ms ease-out 150ms backwards;
+  /* 다 불러온 사진 — 제자리에서 천천히 옅게 나타난다. overlay-in과 같은 0.35초. */
+  --animate-image-in: fade-in 350ms ease-out backwards;
+  /* 확인 창(다이얼로그) 상자 — 살짝 작게(0.92) 시작해 한 번 톡 넘치며 자리 잡는다. */
+  --animate-dialog-in: dialog-in 450ms var(--ease-spring-bouncy) both;
+  /* 떠 있는 토스트가 다시 불릴 때 — 상자는 그대로, 아이콘과 글자만 8 아래에서 올라오며 바뀐다. */
+  --animate-toast-text-in: toast-text-in 300ms var(--ease-smooth-out) both;
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes toast-text-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes podium-rise {
+    from {
+      transform: translateY(105%);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes shrink-out {
+    to {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes sheet-up {
+    from {
+      translate: 0 100%;
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes timer-tick {
+    0% {
+      transform: rotate(0deg) scale(1);
+    }
+    20% {
+      transform: rotate(calc(var(--tick-dir, 1) * -18deg)) scale(1.18);
+    }
+    50% {
+      transform: rotate(calc(var(--tick-dir, 1) * 9deg)) scale(1);
+    }
+    75% {
+      transform: rotate(calc(var(--tick-dir, 1) * -3deg));
+    }
+    100% {
+      transform: rotate(0deg) scale(1);
+    }
+  }
+
+  @keyframes tick-bump {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    30% {
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes tick-bump-alt {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    30% {
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes search-drop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes menu-slide-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--menu-shift, -8px));
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes menu-slide-out {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(var(--menu-shift, -8px));
+    }
+  }
+
+  @keyframes bell-ring {
+    0% {
+      transform: rotate(0deg);
+    }
+    15% {
+      transform: rotate(20deg);
+    }
+    30% {
+      transform: rotate(-16deg);
+    }
+    45% {
+      transform: rotate(11deg);
+    }
+    60% {
+      transform: rotate(-7deg);
+    }
+    75% {
+      transform: rotate(3deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes oss-wave {
+    0% {
+      transform: rotate(0deg);
+    }
+    15% {
+      transform: rotate(-14deg);
+    }
+    30% {
+      transform: rotate(11deg);
+    }
+    45% {
+      transform: rotate(-8deg);
+    }
+    60% {
+      transform: rotate(5deg);
+    }
+    78% {
+      transform: rotate(-2deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes schedule-ripple {
+    0%,
+    30%,
+    60%,
+    100% {
+      transform: scale(1);
+      opacity: 0;
+    }
+    1%,
+    31% {
+      transform: scale(1);
+      opacity: 0.5;
+    }
+    29%,
+    59% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+  @keyframes flame-sway {
+    0%,
+    100% {
+      transform: rotate(0deg) scale(1, 1);
+    }
+    25% {
+      transform: rotate(-8deg) scale(1.05, 0.93);
+    }
+    55% {
+      transform: rotate(6deg) scale(0.95, 1.1);
+    }
+    80% {
+      transform: rotate(-3deg) scale(1.02, 0.98);
+    }
+  }
+  @keyframes flame-flicker {
+    0%,
+    100% {
+      transform: scale(1, 1);
+    }
+    25% {
+      transform: translateX(-0.6px) scale(0.86, 1.2);
+    }
+    50% {
+      transform: scale(1.08, 0.84);
+    }
+    75% {
+      transform: translateX(0.6px) scale(0.92, 1.16);
+    }
+  }
+  @keyframes hot-swap-flame {
+    0%,
+    60% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    66% {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    66.01%,
+    94% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes hot-swap-text {
+    0%,
+    60% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    66%,
+    88% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    94%,
+    100% {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes flame-glow {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 0.75;
+    }
+  }
+  @keyframes bell-mute {
+    0% {
+      transform: scale(1);
+    }
+    25% {
+      transform: scale(0.75);
+    }
+    55% {
+      transform: scale(1.1);
+    }
+    80% {
+      transform: scale(0.97);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes digit-roll-in {
+    from {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes digit-roll-out {
+    from {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+  }
+
+  @keyframes tab-panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(var(--tab-shift, 0));
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes nudge-x {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    45% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+  }
+
+  @keyframes nudge-x-alt {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    45% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+  }
+
+  @keyframes pen-wiggle {
+    0% {
+      transform: rotate(0deg);
+    }
+    25% {
+      transform: rotate(-14deg);
+    }
+    50% {
+      transform: rotate(10deg);
+    }
+    75% {
+      transform: rotate(-4deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes reaction-pop {
+    0% {
+      transform: scale(1);
+    }
+    15% {
+      transform: scale(0.7);
+    }
+    45% {
+      transform: scale(1.3);
+    }
+    65% {
+      transform: scale(0.92);
+    }
+    82% {
+      transform: scale(1.05);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes comment-send-fly {
+    0% {
+      transform: translate(0, 0) scale(1);
+      opacity: 1;
+    }
+    35% {
+      transform: translate(14px, -14px) scale(0.6);
+      opacity: 0;
+    }
+    36% {
+      transform: translate(-10px, 10px) scale(0.6);
+      opacity: 0;
+    }
+    70% {
+      transform: translate(1px, -1px) scale(1.1);
+      opacity: 1;
+    }
+    100% {
+      transform: translate(0, 0) scale(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes balance-boing {
+    0% {
+      transform: translateY(0) scale(1, 1);
+    }
+    12% {
+      transform: translateY(0) scale(1.2, 0.78);
+    }
+    30% {
+      transform: translateY(-6px) scale(0.86, 1.2);
+    }
+    48% {
+      transform: translateY(0) scale(1.12, 0.88);
+    }
+    64% {
+      transform: translateY(0) scale(0.96, 1.05);
+    }
+    80% {
+      transform: translateY(0) scale(1.02, 0.98);
+    }
+    100% {
+      transform: translateY(0) scale(1, 1);
+    }
+  }
+
+  @keyframes balance-text-shrink {
+    from {
+      scale: 1.125;
+    }
+  }
+
+  @keyframes balance-text-grow {
+    from {
+      scale: 0.8889;
+    }
+  }
+
+  /*
+    대결(8초) — 번갈아 한 번씩이 아니라 흐름이 있다. 숫자는 ms ÷ 80 = %.
+    0~1.5초   A가 웅크렸다 솟아 노려본다. B는 한 번 작게 움찔하고 가만히 A를 본다.
+    1.3~2.6초 B가 받아치며 솟아 둘이 동시에 커진 채 0.1초씩 부들부들 맞붙는다.
+    2.6~3.2초 B가 한 번 들이밀어 A를 밀어내고 곧바로 함께 내려앉는다 — 혼자 커진 채 버티지 않는다.
+    3.2~4.4초 둘 다 쉬며 서로 흘끗 본다.
+    4.4~5.9초 이번엔 B가 먼저 솟아 연타한다. A는 한 번 작게 움찔한다.
+    당하는 쪽은 얌전하다 — 맞는 순간 한 번만 작게 움찔한다. 둘 다 움직이면 시선이 갈라진다.
+    5.7~7.3초 A가 반격해 B를 밀어낸다. 7.3~8초 쉰다.
+    기울기는 "상대 쪽"이 + — A(위)는 시계 방향, B(아래)는 반시계로 꺾는다(둘 다 오른쪽을 보는 그림).
+    솟을 때는 반대로 살짝 웅크렸다(쫀득) 길쭉하게 솟고 납작하게 내려앉는다. 기울면 그림의 잘린 밑단
+    한쪽이 들리므로 내려(translate) 띠 아래에 묻는다. 키프레임은 타임라인 표에서 뽑았다.
+  */
+  @keyframes balance-idle-a {
+    0% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    2.5% {
+      scale: 1.14 0.86;
+      rotate: -3deg;
+      translate: 0 2px;
+    }
+    6% {
+      scale: 1.2 1.54;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    7.75% {
+      scale: 1.44 1.2;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    9.5% {
+      scale: 1.3 1.4;
+      rotate: 10deg;
+      translate: 0 6px;
+    }
+    11.25% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    16.25% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    18.75% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    20.62% {
+      scale: 1.28 1.24;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    21.88% {
+      scale: 1.26 1.26;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    23.12% {
+      scale: 1.28 1.24;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    24.38% {
+      scale: 1.26 1.26;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    25.62% {
+      scale: 1.28 1.24;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    26.88% {
+      scale: 1.26 1.26;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    28.12% {
+      scale: 1.28 1.24;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    29.38% {
+      scale: 1.26 1.26;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    30.62% {
+      scale: 1.28 1.24;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    31.88% {
+      scale: 1.26 1.26;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    32.5% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    34.38% {
+      scale: 0.97 0.95;
+      rotate: -4deg;
+      translate: 0 2px;
+    }
+    38.75% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    58.12% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    60% {
+      scale: 0.96 0.97;
+      rotate: -3deg;
+      translate: 0 2px;
+    }
+    63.75% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    71.25% {
+      scale: 1.14 0.86;
+      rotate: -3deg;
+      translate: 0 2px;
+    }
+    74.38% {
+      scale: 1.2 1.54;
+      rotate: 12deg;
+      translate: 0 6px;
+    }
+    76% {
+      scale: 1.44 1.2;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    77.5% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    78.75% {
+      scale: 1.28 1.44;
+      rotate: 14deg;
+      translate: 0 6px;
+    }
+    80% {
+      scale: 1.4 1.28;
+      rotate: 8deg;
+      translate: 0 6px;
+    }
+    82.5% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    87.5% {
+      scale: 1.34 1.34;
+      rotate: 9deg;
+      translate: 0 6px;
+    }
+    91.25% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    100% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+  }
+
+  @keyframes balance-idle-b {
+    0% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    7.75% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    9.5% {
+      scale: 0.96 0.97;
+      rotate: 3deg;
+      translate: 0 2px;
+    }
+    13.12% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    16.25% {
+      scale: 1.14 0.86;
+      rotate: 3deg;
+      translate: 0 2px;
+    }
+    18.5% {
+      scale: 1.2 1.54;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    20% {
+      scale: 1.44 1.2;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    20.62% {
+      scale: 1.26 1.26;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    21.88% {
+      scale: 1.28 1.24;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    23.12% {
+      scale: 1.26 1.26;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    24.38% {
+      scale: 1.28 1.24;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    25.62% {
+      scale: 1.26 1.26;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    26.88% {
+      scale: 1.28 1.24;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    28.12% {
+      scale: 1.26 1.26;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    29.38% {
+      scale: 1.28 1.24;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    30.62% {
+      scale: 1.26 1.26;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    31.88% {
+      scale: 1.28 1.24;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    32.5% {
+      scale: 1.26 1.26;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    33.75% {
+      scale: 1.28 1.44;
+      rotate: -14deg;
+      translate: 0 6px;
+    }
+    35.25% {
+      scale: 1.4 1.28;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    37.5% {
+      scale: 0.97 0.95;
+      rotate: 4deg;
+      translate: 0 2px;
+    }
+    40% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    55% {
+      scale: 1.14 0.86;
+      rotate: 3deg;
+      translate: 0 2px;
+    }
+    58.12% {
+      scale: 1.2 1.54;
+      rotate: -12deg;
+      translate: 0 6px;
+    }
+    59.75% {
+      scale: 1.44 1.2;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    61.25% {
+      scale: 1.34 1.34;
+      rotate: -9deg;
+      translate: 0 6px;
+    }
+    63.12% {
+      scale: 1.28 1.44;
+      rotate: -14deg;
+      translate: 0 6px;
+    }
+    64.38% {
+      scale: 1.4 1.28;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    66.25% {
+      scale: 1.28 1.44;
+      rotate: -14deg;
+      translate: 0 6px;
+    }
+    67.5% {
+      scale: 1.4 1.28;
+      rotate: -8deg;
+      translate: 0 6px;
+    }
+    69.38% {
+      scale: 1.34 1.34;
+      rotate: -9deg;
+      translate: 0 6px;
+    }
+    73.75% {
+      scale: 1.34 1.34;
+      rotate: -9deg;
+      translate: 0 6px;
+    }
+    76% {
+      scale: 0.97 0.95;
+      rotate: 4deg;
+      translate: 0 2px;
+    }
+    80% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    100% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+  }
+
+  /* 눈동자(BalanceIdleEyes) — +가 아래. A는 노려볼 때 아래(B), B는 위(A)에 박힌다.
+     값은 그림 높이(198)에 대한 % — 그림 좌표로 6 = 3.0303%, 5 = 2.5253%, 3 = 1.5152%. SVG 통째로 움직여서 칸 크기를 따라간다(#317).
+     당하는 쪽은 굴러다니지 않고 상대 쪽으로 천천히 옮겨 가만히 본다 — 시선은 노려보는 쪽에 모여야 한다. */
+  @keyframes balance-pupil-a {
+    0% {
+      transform: translateY(0);
+    }
+    5% {
+      transform: translateY(3.0303%);
+    }
+    6.5% {
+      transform: translateY(2.5253%);
+    }
+    40% {
+      transform: translateY(2.5253%);
+    }
+    43.75% {
+      transform: translateY(0);
+    }
+    48.75% {
+      transform: translateY(1.5152%);
+    }
+    52.5% {
+      transform: translateY(0);
+    }
+    58.75% {
+      transform: translateY(1.5152%);
+    }
+    71.25% {
+      transform: translateY(1.5152%);
+    }
+    73.75% {
+      transform: translateY(3.0303%);
+    }
+    75.62% {
+      transform: translateY(2.5253%);
+    }
+    88.75% {
+      transform: translateY(2.5253%);
+    }
+    92.5% {
+      transform: translateY(0);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes balance-pupil-b {
+    0% {
+      transform: translateY(0);
+    }
+    8.75% {
+      transform: translateY(-1.5152%);
+    }
+    16.25% {
+      transform: translateY(-1.5152%);
+    }
+    17.5% {
+      transform: translateY(-3.0303%);
+    }
+    19.38% {
+      transform: translateY(-2.5253%);
+    }
+    37.5% {
+      transform: translateY(-2.5253%);
+    }
+    40% {
+      transform: translateY(0);
+    }
+    49.38% {
+      transform: translateY(-1.5152%);
+    }
+    52.5% {
+      transform: translateY(0);
+    }
+    57.5% {
+      transform: translateY(-3.0303%);
+    }
+    59.38% {
+      transform: translateY(-2.5253%);
+    }
+    74.38% {
+      transform: translateY(-2.5253%);
+    }
+    78.75% {
+      transform: translateY(-1.5152%);
+    }
+    87.5% {
+      transform: translateY(-1.5152%);
+    }
+    91.25% {
+      transform: translateY(0);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+
+  /* 띠 물들기 — 기세를 잡은 동안 그쪽 띠가 진해진다(맞붙는 1.6~2.6초는 둘 다). 트랙 색을 45%만 얹는다. */
+  @keyframes balance-tone-a {
+    0% {
+      opacity: 0;
+    }
+    6.25% {
+      opacity: 0;
+    }
+    10% {
+      opacity: 0.45;
+    }
+    32.5% {
+      opacity: 0.45;
+    }
+    36.25% {
+      opacity: 0;
+    }
+    72.5% {
+      opacity: 0;
+    }
+    76.25% {
+      opacity: 0.45;
+    }
+    88.75% {
+      opacity: 0.45;
+    }
+    92.5% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes balance-tone-b {
+    0% {
+      opacity: 0;
+    }
+    16.25% {
+      opacity: 0;
+    }
+    20% {
+      opacity: 0.45;
+    }
+    36.25% {
+      opacity: 0.45;
+    }
+    40% {
+      opacity: 0;
+    }
+    56.25% {
+      opacity: 0;
+    }
+    60% {
+      opacity: 0.45;
+    }
+    73.75% {
+      opacity: 0.45;
+    }
+    77.5% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /*
+    고른 뒤 맞물림(3.2초) — 숫자는 ms ÷ 32 = %.
+    0~0.4초   고른 쪽이 웅크린다.
+    0.4~0.8초 쭉 솟으며 상대 쪽으로 기울어 노려본다 — 대결 때처럼 띠 위로 머리가 튀어나온다(최대 약 26px). 밀려난 쪽은 그 순간 납작하게 움츠러들며 상대 반대쪽으로
+              몸을 빼고, 잠깐 부들부들 떤다.
+    0.8~2초   둘 다 그 자세로 버틴다(고른 쪽은 한 번 더 으쓱).
+    2~2.5초   둘 다 제자리로 풀린다. 2.5~3.2초 쉰다.
+    기울기 부호는 대결과 같다 — 상대 쪽이 +(A는 시계 방향, B는 반시계). 움츠러드는 쪽은 반대로 꺾는다.
+  */
+  @keyframes balance-gloat-a {
+    0%,
+    100% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    12% {
+      scale: 1.08 0.9;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    24% {
+      scale: 0.95 1.32;
+      rotate: 7deg;
+      translate: 0 2px;
+    }
+    32% {
+      scale: 1.05 1.22;
+      rotate: 6deg;
+      translate: 0 2px;
+    }
+    40% {
+      scale: 1.02 1.26;
+      rotate: 6deg;
+      translate: 0 2px;
+    }
+    48% {
+      scale: 1.05 1.22;
+      rotate: 6deg;
+      translate: 0 2px;
+    }
+    62% {
+      scale: 1.05 1.22;
+      rotate: 6deg;
+      translate: 0 2px;
+    }
+    76% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+  }
+
+  @keyframes balance-gloat-b {
+    0%,
+    100% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    12% {
+      scale: 1.08 0.9;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    24% {
+      scale: 0.95 1.32;
+      rotate: -7deg;
+      translate: 0 2px;
+    }
+    32% {
+      scale: 1.05 1.22;
+      rotate: -6deg;
+      translate: 0 2px;
+    }
+    40% {
+      scale: 1.02 1.26;
+      rotate: -6deg;
+      translate: 0 2px;
+    }
+    48% {
+      scale: 1.05 1.22;
+      rotate: -6deg;
+      translate: 0 2px;
+    }
+    62% {
+      scale: 1.05 1.22;
+      rotate: -6deg;
+      translate: 0 2px;
+    }
+    76% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+  }
+
+  @keyframes balance-cower-a {
+    0%,
+    20%,
+    100% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    26% {
+      scale: 1.06 0.82;
+      rotate: -5deg;
+      translate: 0 2px;
+    }
+    31% {
+      scale: 1.03 0.88;
+      rotate: -4deg;
+      translate: -1px 2px;
+    }
+    35% {
+      scale: 1.03 0.88;
+      rotate: -4deg;
+      translate: 1px 2px;
+    }
+    39% {
+      scale: 1.03 0.88;
+      rotate: -4deg;
+      translate: -1px 2px;
+    }
+    43% {
+      scale: 1.03 0.88;
+      rotate: -4deg;
+      translate: 1px 2px;
+    }
+    47% {
+      scale: 1.03 0.88;
+      rotate: -4deg;
+      translate: 0 2px;
+    }
+    64% {
+      scale: 1.03 0.88;
+      rotate: -4deg;
+      translate: 0 2px;
+    }
+    78% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+  }
+
+  @keyframes balance-cower-b {
+    0%,
+    20%,
+    100% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+    26% {
+      scale: 1.06 0.82;
+      rotate: 5deg;
+      translate: 0 2px;
+    }
+    31% {
+      scale: 1.03 0.88;
+      rotate: 4deg;
+      translate: -1px 2px;
+    }
+    35% {
+      scale: 1.03 0.88;
+      rotate: 4deg;
+      translate: 1px 2px;
+    }
+    39% {
+      scale: 1.03 0.88;
+      rotate: 4deg;
+      translate: -1px 2px;
+    }
+    43% {
+      scale: 1.03 0.88;
+      rotate: 4deg;
+      translate: 1px 2px;
+    }
+    47% {
+      scale: 1.03 0.88;
+      rotate: 4deg;
+      translate: 0 2px;
+    }
+    64% {
+      scale: 1.03 0.88;
+      rotate: 4deg;
+      translate: 0 2px;
+    }
+    78% {
+      scale: 1 1;
+      rotate: 0deg;
+      translate: 0 0px;
+    }
+  }
+
+  /* fill의 창(폭 200%)과 그 안의 글자 겹 — 같은 곡선으로 서로 상쇄된다(balance-option-button). */
+  @keyframes balance-fill-in {
+    from {
+      translate: -50% 0;
+    }
+  }
+
+  @keyframes balance-fill-in-content {
+    from {
+      translate: 100% 0;
+    }
+  }
+
+  /* ─── 밸런스 히어로 인트로(#305) — 홈에서 히어로를 처음 볼 때 한 번 도는 짧은 등장. ───
+     전부 backwards로 채운다: 시작 전(지연 중)엔 첫 프레임에 머물고, 끝나면 원래 모습으로 돌아가
+     클래스가 남아 있어도 이후 동작(투표 반응)에 간섭하지 않는다. 동작 줄이기면 motion-safe로 아예 안 돈다. */
+  --animate-balance-intro-title: balance-intro-title 420ms var(--ease-smooth-out) backwards;
+  --animate-balance-intro-punch: balance-intro-punch 520ms ease-out backwards;
+  --animate-balance-intro-wipe: balance-intro-wipe 420ms var(--ease-smooth-out) backwards;
+  --animate-balance-intro-sheen: balance-intro-sheen 520ms ease-in-out backwards;
+  --animate-balance-intro-jump: balance-intro-jump 620ms ease-out backwards;
+  --animate-balance-intro-stamp: balance-intro-stamp 420ms ease-out backwards;
+  --animate-balance-intro-fill-retract: balance-intro-fill-retract 940ms linear backwards;
+
+  /* 제목 — 기울어진 채 왼쪽에서 미끄러져 들어와 바로 선다. */
+  @keyframes balance-intro-title {
+    from {
+      opacity: 0;
+      transform: translateX(-28px) skewX(-14deg);
+    }
+  }
+
+  /* 경기 시계 — 크게 흐릿하게 들어와 살짝 눌렸다 제자리에 박힌다. */
+  @keyframes balance-intro-punch {
+    0% {
+      opacity: 0;
+      scale: 1.6;
+      filter: blur(8px);
+    }
+    55% {
+      opacity: 1;
+      scale: 0.94;
+      filter: blur(0);
+    }
+    78% {
+      scale: 1.03;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+
+  /* 선수 줄 — 중계 그래픽 이름표처럼 왼쪽에서 쓸려 들어온다. */
+  @keyframes balance-intro-wipe {
+    from {
+      clip-path: inset(0 100% 0 0 round 16px);
+      translate: -16px 0;
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 16px);
+      translate: 0 0;
+    }
+  }
+
+  /* 줄 위를 한 번 스치는 빛 — 이름표가 다 들어왔다는 마침표. */
+  @keyframes balance-intro-sheen {
+    from {
+      translate: -120% 0;
+    }
+    to {
+      translate: 420% 0;
+    }
+  }
+
+  /* 캐릭터 — 줄 바닥에서 튀어 올라 길게 늘었다가 납작하게 착지하고 출렁이며 선다. */
+  @keyframes balance-intro-jump {
+    0% {
+      translate: 0 105%;
+      scale: 1 1;
+    }
+    42% {
+      translate: 0 -14%;
+      scale: 0.9 1.12;
+    }
+    60% {
+      translate: 0 0;
+      scale: 1.14 0.86;
+    }
+    76% {
+      scale: 0.97 1.04;
+    }
+    100% {
+      translate: 0 0;
+      scale: 1 1;
+    }
+  }
+
+  /* A·B 글자 — 도장처럼 기울어 크게 찍혔다 바로 선다. */
+  @keyframes balance-intro-stamp {
+    0% {
+      opacity: 0;
+      scale: 2.4;
+      rotate: -14deg;
+    }
+    58% {
+      opacity: 1;
+      scale: 0.88;
+      rotate: 4deg;
+    }
+    80% {
+      scale: 1.06;
+      rotate: -2deg;
+    }
+    100% {
+      scale: 1;
+      rotate: 0deg;
+    }
+  }
+
+  /* 꽉 찬 색 → 지금 모양 — 줄이 쓸려 들어오는 동안(0~45%, 420ms) 진영 색으로 꽉 차 있다가, 잠깐 머문 뒤
+     (45~58%) 색 판의 기운 오른쪽 변이 진영 블록 자리(줄이 넘긴 --corner-w, 바닥은 그보다 14px 안)까지 밀려 들어가 멈춘다(58~100%).
+     끝 모양이 블록과 똑같아 판이 사라지는 순간이 보이지 않는다. 색 판은 평소엔 보이지 않는다(opacity 0) —
+     backwards 채움으로 시작 전·도중에만 첫 프레임의 opacity 1을 얻는다. */
+  @keyframes balance-intro-fill-retract {
+    0%,
+    58% {
+      opacity: 1;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+      animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+    }
+    100% {
+      opacity: 1;
+      clip-path: polygon(0 0, var(--corner-w, 100px) 0, calc(var(--corner-w, 100px) - 14px) 100%, 0 100%);
+    }
+  }
+}
