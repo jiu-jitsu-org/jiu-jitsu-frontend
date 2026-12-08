@@ -71,6 +71,8 @@ export async function getHomeFeedPageData(
   const currentYear = Number(toKstDateKey(readServerNow()).slice(0, 4));
 
   // 대회를 잠깐 못 읽었으면(일시 오류) 말없이 전체로 바꾸지 않고 실패 화면(재시도)을 보인다 — 주소엔 대회 번호가 남아 있다.
+  // 목록이 토큰 만료 · 무효(session-expired)면 그 복구를 남긴다 — 무효 토큰은 공개 조회도 막아 대회도 같은 이유로 못 읽는다.
+  // 실패 화면으로 덮으면 재시도가 같은 쿠키로 같은 실패만 되풀이한다. 복구 뒤 다시 그리면 대회도 다시 읽는다.
   if (competition === "error") {
     return {
       categories,
@@ -78,7 +80,10 @@ export async function getHomeFeedPageData(
       competition: null,
       competitionOptions,
       currentYear,
-      result: { ok: false, reason: "error", status: 0, code: "", error: "" },
+      result:
+        !result.ok && result.reason === "session-expired"
+          ? result
+          : { ok: false, reason: "error", status: 0, code: "", error: "" },
     };
   }
 

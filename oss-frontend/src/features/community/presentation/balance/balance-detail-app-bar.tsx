@@ -14,7 +14,7 @@ import {
 } from "@/features/community/presentation/notice-bell";
 import { trackContentAlertToggle } from "@/shared/lib/analytics";
 import { cn } from "@/shared/lib/cn";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { useToast } from "@/shared/ui";
 import { IconButton } from "@/shared/ui/icon-button";
@@ -91,7 +91,7 @@ export function BalanceDetailAppBar({
       );
 
       if (!response.ok) {
-        if (response.status === 401) {
+        if (await isLoginRequiredResponse(response)) {
           requestNativeLogin("alert");
         }
         throw new Error(`notice request failed: ${response.status}`);

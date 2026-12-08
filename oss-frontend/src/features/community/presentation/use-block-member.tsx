@@ -9,7 +9,7 @@ import {
   trackUserBlock,
   type ContentMenuFrom,
 } from "@/features/community/presentation/reaction-analytics";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { useToast } from "@/shared/ui";
 
@@ -95,7 +95,7 @@ export function useBlockMember() {
       }
 
       if (!response?.ok) {
-        if (response?.status === 401) {
+        if (await isLoginRequiredResponse(response)) {
           requestNativeLogin("block");
         }
         toast.show("유저를 차단하지 못했어요", {

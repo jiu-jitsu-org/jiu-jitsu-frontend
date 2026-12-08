@@ -20,7 +20,7 @@ import {
   type ContentMenuFrom,
 } from "@/features/community/presentation/reaction-analytics";
 import { ApiErrorCode } from "@/shared/lib/http/api-error";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { useToast } from "@/shared/ui";
 
@@ -147,7 +147,7 @@ export function useReportFlow() {
       }
 
       if (!response.ok) {
-        if (response.status === 401) {
+        if (await isLoginRequiredResponse(response)) {
           requestNativeLogin("report");
         }
         // 동일 대상 중복 신고는 서버가 막는다(400 + U0008, BFF가 업스트림 봉투를 details로 전달).
@@ -163,6 +163,17 @@ export function useReportFlow() {
         const suspension = readAccountSuspension(reject);
         if (suspension) {
           showAccountSuspended(toast, suspension, "report");
+          return false;
+        }
+        // 짧은 시간에 너무 많이 신고함(429 R0020) — 잠시 뒤 다시 하면 된다고 알린다.
+        if (reject?.code === ApiErrorCode.RATE_LIMIT_EXCEEDED) {
+          toast.show(`${noun}을 신고하지 못했어요. 잠시 후 다시 시도해 주세요`, {
+            tone: "error",
+            error: {
+              status: response.status,
+              code: ApiErrorCode.RATE_LIMIT_EXCEEDED,
+            },
+          });
           return false;
         }
         toast.show(`${noun}을 신고하지 못했어요`, {
@@ -191,13 +202,13 @@ export function useReportFlow() {
 }
 
 /**
- * 400 · 403 거절의 업스트림 본문(BFF의 details) — 상태코드만으론 일반 400 · 403과 구분되지 않는다. 본문은 한 번만 읽힌다.
- * 400: 중복 신고 `U0008`. 403: 정지된 계정 `U0017`(backend#342).
+ * 400 · 403 · 429 거절의 업스트림 본문(BFF의 details) — 상태코드만으론 일반 400 · 403과 구분되지 않는다. 본문은 한 번만 읽힌다.
+ * 400: 중복 신고 `U0008`. 403: 정지된 계정 `U0017`(backend#342). 429: 요청 횟수 초과 `R0020`.
  */
 async function readRejectDetails(
   response: Response,
 ): Promise<{ code?: unknown } | undefined> {
-  if (response.status !== 400 && response.status !== 403) return undefined;
+  if (![400, 403, 429].includes(response.status)) return undefined;
   const json = (await response.json().catch(() => null)) as {
     details?: { code?: unknown };
   } | null;

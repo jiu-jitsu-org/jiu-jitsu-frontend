@@ -22,7 +22,10 @@ import {
 } from "@/shared/lib/analytics";
 import { cn } from "@/shared/lib/cn";
 import { IMAGE_OUTLINE_CLASS } from "@/features/community/presentation/image-outline";
-import { ApiErrorCode } from "@/shared/lib/http/api-error";
+import {
+  ApiErrorCode,
+  isLoginRequiredFailure,
+} from "@/shared/lib/http/api-error";
 import { useViewportRect } from "@/features/community/presentation/use-viewport-rect";
 import {
   closeNativeSubview,
@@ -1351,7 +1354,11 @@ export function PostWriteScreen({
       setSubmitting(false);
       console.error("[post-write] 게시글 저장 실패:", error);
       // 인증 만료(401)면 로그인 유도(브라우저는 앱 안내 창), 그 외(생성/수정 실패)는 재시도 안내.
-      if (error instanceof WriteRequestError && error.status === 401) {
+      // 무효 토큰(A0006)은 갱신을 이미 맡겼다가 안 된 것이라 앱이 세션 만료로 정리한다 — 재시도 안내로 둔다.
+      if (
+        error instanceof WriteRequestError &&
+        isLoginRequiredFailure(error.status, error.code)
+      ) {
         promptLogin({ reason: "write" });
         return;
       }
@@ -1405,6 +1412,7 @@ export function PostWriteScreen({
         });
         return;
       }
+      // 요청 횟수 초과(429 R0020)도 여기로 온다 — 문구가 이미 "잠시 후 다시 시도해 주세요"라 따로 가르지 않는다.
       toast.show(isEdit ? SUBMIT_TOAST.editFailed : SUBMIT_TOAST.createFailed, {
         tone: "error",
         error:

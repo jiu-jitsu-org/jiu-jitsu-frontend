@@ -14,7 +14,7 @@ import {
 } from "@/features/community/domain/comment";
 import type { CommentSort } from "@/features/community/domain/post";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
 /**
  * 뷰어 상태(commented·noticeEnabled)를 따로 담지 않는다 — 게임 응답이 게시글 상세와 같은
@@ -36,7 +36,7 @@ export type BalanceDetailPageDataResult =
   | { ok: true; data: BalanceDetailPageData }
   // 없는 판 — 화면을 닫고 돌아간 곳에서 안내한다(BalanceDetailGone).
   | { ok: false; reason: "not-found" }
-  // 만료 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 재조회(SSR 재실행)한다.
+  // 만료 · 무효 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 재조회(SSR 재실행)한다.
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
@@ -106,8 +106,8 @@ export async function getBalanceDetailPageData(
   } catch (error) {
     const apiError = toApiError(error);
 
-    // 로그인 상태에서 토큰 만료 → 클라이언트가 네이티브 갱신 후 SSR 재실행하도록 위임.
-    if (accessToken && apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    // 로그인 상태에서 토큰 만료 · 무효 → 클라이언트가 네이티브 갱신 후 SSR 재실행하도록 위임.
+    if (accessToken && isRefreshableAuthCode(apiError.code)) {
       return { ok: false, reason: "session-expired" };
     }
 
