@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { RefreshOnLogin } from "@/features/auth/presentation/refresh-on-login";
@@ -9,7 +8,6 @@ import {
   getCompetitionListPageData,
   type CompetitionListSearchParams,
 } from "@/features/competition/application/get-competition-list-page-data";
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { CompetitionListPage } from "@/features/competition/presentation/competition-list-page";
 import { readSessionToken } from "@/shared/lib/auth";
 
@@ -25,7 +23,6 @@ export default async function CompetitionRoutePage({
 }) {
   // 요청마다 "오늘"을 다시 정한다 — 빌드 때 그려 두면 지난 대회가 계속 남는다.
   await connection();
-  if (!isCompetitionEnabled()) notFound();
 
   const signedIn = (await readSessionToken()) !== null;
   const data = await getCompetitionListPageData(await searchParams);

@@ -1,4 +1,3 @@
-import { withoutCompetitionWhenDisabled } from "@/features/competition/application/is-competition-enabled";
 import { withSampleBelts } from "@/features/community/application/belt-avatar-sample";
 import { createGetPostListUseCase } from "@/features/community/application/community-use-case-factory";
 import type {
@@ -43,12 +42,8 @@ export async function getBoardListPageData(
   const accessToken = await readSessionToken();
 
   try {
-    // 글마다 고른 대회 카드(#379)는 목록 응답에 실려 온다. 대회 화면이 꺼진 배포에서는 뗀다.
-    const fetched = await createGetPostListUseCase(accessToken).execute(query);
-    const list = {
-      ...fetched,
-      items: withoutCompetitionWhenDisabled(fetched.items),
-    };
+    // 글마다 고른 대회 카드(#379)는 목록 응답에 실려 온다.
+    const list = await createGetPostListUseCase(accessToken).execute(query);
     if (sampleBelts && isDevelopmentRuntime()) {
       return {
         ok: true,

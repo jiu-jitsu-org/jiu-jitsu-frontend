@@ -18,13 +18,6 @@ type ServerEnv = {
    * NODE_ENV가 production이면 어떤 경우에도 false → 운영 노출 원천 차단.
    */
   apiDebugLog: boolean;
-  /**
-   * 대회 화면(대회 탭·상세·글 속 대회 카드·글쓰기 대회 고르기·알림함 대회 줄)을 열지.
-   * COMPETITION_ENABLED가 "false"일 때만 끈다. 비어 있으면 켠다 — 앱은 대회 탭을 늘 띄우고 숨길 방법이
-   * 없어, 배포에 값이 빠져 꺼지면 탭 전체가 오류 화면이 된다(#502). 대회 API가 없는 백엔드를 바라보는
-   * 배포만 "false"를 넣는다.
-   */
-  competitionEnabled: boolean;
 };
 
 type ImageKitClientEnv = {
@@ -69,7 +62,6 @@ export function getServerEnv(): ServerEnv {
     apiDebugLog:
       process.env.NODE_ENV !== "production" &&
       process.env.API_DEBUG_LOG === "true",
-    competitionEnabled: resolveCompetitionEnabled(process.env.COMPETITION_ENABLED),
   };
 
   return cachedEnv;
@@ -92,14 +84,6 @@ export function getImageKitClientEnv(): ImageKitClientEnv {
       process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY ??
       "public_mQk8MsljUr3YQ2KBYGqSJg3gYAc=",
   };
-}
-
-/**
- * 대회 화면을 열지(ServerEnv.competitionEnabled) — COMPETITION_ENABLED가 "false"(대소문자·앞뒤 공백 무시)면 끄고,
- * 그 밖(비어 있음 · "true")은 켠다(#502).
- */
-function resolveCompetitionEnabled(flag: string | undefined): boolean {
-  return flag?.trim().toLowerCase() !== "false";
 }
 
 /**

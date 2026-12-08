@@ -1,6 +1,5 @@
 "use server";
 
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import {
   loadCompetitionListChunk,
   type CompetitionListChunk,
@@ -32,7 +31,7 @@ export type LoadCompetitionListResult =
 export async function loadCompetitionListAction(
   query: CompetitionListQuery,
 ): Promise<LoadCompetitionListResult> {
-  if (!isCompetitionEnabled() || typeof query !== "object" || query === null) {
+  if (typeof query !== "object" || query === null) {
     return { ok: false, reason: "failed" };
   }
   const size = Number(query.size);
