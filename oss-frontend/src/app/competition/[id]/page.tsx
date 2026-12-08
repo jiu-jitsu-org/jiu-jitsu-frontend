@@ -6,7 +6,6 @@ import { SessionHintProvider } from "@/features/auth/presentation/session-hint";
 import { AppClientHint } from "@/shared/lib/app-client/app-client-hint";
 import { RefreshOnLogin } from "@/features/auth/presentation/refresh-on-login";
 import { getCompetitionDetailPageData } from "@/features/competition/application/get-competition-detail-page-data";
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { parseCompetitionId } from "@/features/competition/domain/competition";
 import { competitionShareSummary } from "@/features/competition/presentation/competition-share-summary";
 import { CompetitionDetailGone } from "@/features/competition/presentation/competition-detail-gone";
@@ -29,7 +28,6 @@ export async function generateMetadata({
 }: {
   params: CompetitionPageParams;
 }): Promise<Metadata> {
-  if (!isCompetitionEnabled()) return {};
   // Next가 params를 이미 풀어 넘긴다 — 한 번 더 풀면 "%" 같은 주소에서 오류가 난다.
   const competitionId = parseCompetitionId((await params).id);
   if (competitionId === null) return { title: "대회" };
@@ -57,14 +55,13 @@ export default async function CompetitionDetailRoutePage({
 }) {
   // 요청마다 "오늘"을 다시 정한다 — 접수 상태·남은 날이 날마다 바뀐다.
   await connection();
-  if (!isCompetitionEnabled()) notFound();
   const competitionId = parseCompetitionId((await params).id);
   if (competitionId === null) notFound();
 
   const signedIn = (await readSessionToken()) !== null;
   const now = readServerNow();
   const data = await getCompetitionDetailPageData({ competitionId });
-  // 없는 대회는 404가 아니라 안내 화면(#503). 대회 화면이 꺼진 배포 · 잘못된 id는 위에서 404로 둔다.
+  // 없는 대회는 404가 아니라 안내 화면(#503). 잘못된 id는 위에서 404로 둔다.
   if (!data.ok && data.reason === "not-found") return <CompetitionDetailGone />;
 
   return (

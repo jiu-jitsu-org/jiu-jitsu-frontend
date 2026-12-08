@@ -18,7 +18,6 @@ import { HomeFeed } from "@/features/community/presentation/home-feed";
 import { HomeSubviewAppBar } from "@/features/community/presentation/home-subview-app-bar";
 import { SubviewScrollShell } from "@/features/community/presentation/subview-scroll-shell";
 import { NativePageReady } from "@/shared/lib/native-bridge";
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
 import { CompetitionAlertProvider } from "@/features/competition/presentation/competition-alert-provider";
 import { readSessionToken } from "@/shared/lib/auth";
@@ -108,7 +107,7 @@ export default async function Home({
       // 글 속 대회 카드(#379)의 하트로 처음 관심 등록하면 마감 알림 시트를 띄운다 — 알림 설정도
       // 목록과 나란히 읽는다(#534). 따로 기다리면 로그인한 홈이 BE 왕복 한 번만큼 늦게 그려진다.
       // 비로그인이면 조회하지 않고(토큰이 없으면 null), 실패해도 null이라 홈은 그려진다.
-      isCompetitionEnabled() ? loadCompetitionAlertSettings() : null,
+      loadCompetitionAlertSettings(),
     ]);
   const balanceGame = balance?.game ?? null;
   // 그날 게임을 처음 볼 때만 히어로 인트로를 돌린다(balance-intro의 BALANCE_INTRO_COOKIE).

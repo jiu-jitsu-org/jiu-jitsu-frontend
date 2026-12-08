@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
-  isCompetitionEnabled,
-  withoutCompetitionWhenDisabled,
-} from "@/features/competition/application/is-competition-enabled";
-import {
   parsePostBody,
   requireSessionOr401,
   toErrorResponse,
@@ -55,9 +51,8 @@ export async function GET(request: NextRequest) {
     Number.isInteger(rawCategoryId) && rawCategoryId > 0
       ? rawCategoryId
       : undefined;
-  // 이 대회 글만(#598, backend#269). 대회 화면이 꺼진 배포에서는 받지 않는다.
+  // 이 대회 글만(#598, backend#269).
   const competitionId =
-    isCompetitionEnabled() &&
     Number.isInteger(rawCompetitionId) &&
     rawCompetitionId > 0
       ? rawCompetitionId
@@ -92,12 +87,9 @@ export async function GET(request: NextRequest) {
   const accessToken = await readSessionToken();
 
   try {
-    // 고른 대회 카드(#379)는 목록 응답에 실려 온다. 대회 화면이 꺼진 배포에서는 뗀다.
-    const list = await createGetPostListUseCase(accessToken).execute(query);
-    const data: PostList = {
-      ...list,
-      items: withoutCompetitionWhenDisabled(list.items),
-    };
+    // 고른 대회 카드(#379)는 목록 응답에 실려 온다.
+    const data: PostList =
+      await createGetPostListUseCase(accessToken).execute(query);
 
     return NextResponse.json<ApiSuccessResponse<PostList>>({
       success: true,

@@ -1,6 +1,5 @@
 "use server";
 
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { createReportCompetitionInfoUseCase } from "@/features/competition/application/competition-use-case-factory";
 import { isCompetitionId } from "@/features/competition/domain/competition";
 import {
@@ -38,7 +37,6 @@ export async function reportCompetitionInfoAction(
 ): Promise<ReportCompetitionInfoResult> {
   // 화면 밖에서도 부를 수 있는 입구라 값 모양부터 다시 본다.
   if (
-    !isCompetitionEnabled() ||
     !isCompetitionId(competitionId) ||
     !isCompetitionInfoReportReason(reason) ||
     (detail !== undefined &&

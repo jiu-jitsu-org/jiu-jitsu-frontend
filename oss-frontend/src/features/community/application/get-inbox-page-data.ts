@@ -1,9 +1,5 @@
 import { createGetInboxNotificationsUseCase } from "@/features/community/application/community-use-case-factory";
-import {
-  isCompetitionNotification,
-  type InboxNotification,
-} from "@/features/community/domain/inbox-notification";
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
+import type { InboxNotification } from "@/features/community/domain/inbox-notification";
 import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
 import type { CompetitionAlertSettings } from "@/features/competition/domain/competition-alert";
 import { readSessionToken } from "@/shared/lib/auth";
@@ -37,19 +33,11 @@ export async function getInboxPageData(): Promise<InboxPageDataResult> {
   if (!accessToken) return { ok: false, reason: "guest" };
 
   try {
-    const competitionEnabled = isCompetitionEnabled();
     const [notifications, competitionAlertSettings] = await Promise.all([
       createGetInboxNotificationsUseCase(accessToken).execute(),
-      competitionEnabled ? loadCompetitionAlertSettings() : null,
+      loadCompetitionAlertSettings(),
     ]);
-    return {
-      ok: true,
-      // 대회 화면이 꺼진 배포에서는 대회 알림 줄을 뺀다 — 눌러도 열 대회 상세가 없다.
-      notifications: competitionEnabled
-        ? notifications
-        : notifications.filter((item) => !isCompetitionNotification(item)),
-      competitionAlertSettings,
-    };
+    return { ok: true, notifications, competitionAlertSettings };
   } catch (error) {
     const apiError = toApiError(error);
 
