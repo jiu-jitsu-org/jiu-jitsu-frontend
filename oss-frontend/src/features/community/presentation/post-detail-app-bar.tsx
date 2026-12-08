@@ -8,7 +8,7 @@ import {
   track,
   trackContentAlertToggle,
 } from "@/shared/lib/analytics";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { MenuBox, MenuItem } from "@/features/community/presentation/menu-box";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { enqueuePendingToast, useToast } from "@/shared/ui";
@@ -139,7 +139,7 @@ export function PostDetailAppBar({
       );
 
       if (!response.ok) {
-        if (response.status === 401) {
+        if (await isLoginRequiredResponse(response)) {
           requestNativeLogin("alert");
         }
         throw new Error(`notice request failed: ${response.status}`);
@@ -187,7 +187,7 @@ export function PostDetailAppBar({
     }).catch(() => null);
 
     if (!response?.ok) {
-      if (response?.status === 401) {
+      if (await isLoginRequiredResponse(response)) {
         requestNativeLogin("session_expired");
       }
       toast.show("게시글을 삭제하지 못했어요", {

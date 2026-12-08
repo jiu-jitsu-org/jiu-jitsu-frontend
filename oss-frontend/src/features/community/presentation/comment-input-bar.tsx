@@ -37,7 +37,7 @@ import {
   track,
 } from "@/shared/lib/analytics";
 import { ApiErrorCode } from "@/shared/lib/http/api-error";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { cn } from "@/shared/lib/cn";
 import { useViewportRect } from "@/features/community/presentation/use-viewport-rect";
 import { CloseIcon, LoadingIcon, ReplyBranchIcon, SendIcon } from "@/shared/ui/icons";
@@ -331,7 +331,7 @@ export function CommentInputBar({
       }).catch(() => null);
 
       if (!response?.ok) {
-        if (response?.status === 401) {
+        if (await isLoginRequiredResponse(response)) {
           requestNativeLogin(parentId ? "reply" : "comment");
           return;
         }
@@ -353,6 +353,15 @@ export function CommentInputBar({
           toast.show(COMMENT_TOO_LONG_MESSAGE, {
             tone: "warning",
             error: { code: ApiErrorCode.WRONG_PARAMETER, field: "body" },
+          });
+        } else if (code === ApiErrorCode.RATE_LIMIT_EXCEEDED) {
+          // 짧은 시간에 너무 많이 등록함(429 R0020) — 쓴 글은 그대로 두고 잠시 뒤 다시 보내게 한다.
+          toast.show("댓글을 등록하지 못했어요. 잠시 후 다시 시도해 주세요", {
+            tone: "error",
+            error: {
+              status: response?.status,
+              code: ApiErrorCode.RATE_LIMIT_EXCEEDED,
+            },
           });
         } else {
           toast.show("댓글을 등록하지 못했어요", {
@@ -548,14 +557,14 @@ export function CommentInputBar({
 }
 
 /**
- * 400 · 403 거절의 업스트림 본문(BFF의 details) — 상태코드만으론 일반 400 · 403과 구분되지 않는다. 본문은 한 번만 읽힌다.
+ * 400 · 403 · 429 거절의 업스트림 본문(BFF의 details) — 상태코드만으론 일반 400 · 403과 구분되지 않는다. 본문은 한 번만 읽힌다.
  * 400: 금칙어 `C0016`(#504) · 글자 수 상한 `R0002`(backend#322, 같은 코드가 다른 잘못된 요청에도 쓰인다).
- * 403: 정지된 계정 `U0017`(backend#342).
+ * 403: 정지된 계정 `U0017`(backend#342). 429: 요청 횟수 초과 `R0020`.
  */
 async function readRejectDetails(
   response: Response,
 ): Promise<{ code?: unknown } | undefined> {
-  if (response.status !== 400 && response.status !== 403) return undefined;
+  if (![400, 403, 429].includes(response.status)) return undefined;
   const json = (await response.json().catch(() => null)) as {
     details?: { code?: unknown };
   } | null;

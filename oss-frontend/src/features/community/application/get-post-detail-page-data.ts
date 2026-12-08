@@ -15,7 +15,7 @@ import {
 import type { CommentSort, PostDetail } from "@/features/community/domain/post";
 import { isDevelopmentRuntime } from "@/config/env";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
 import type { CompetitionAlertSettings } from "@/features/competition/domain/competition-alert";
 
@@ -36,7 +36,7 @@ export type PostDetailPageData = {
 
 export type PostDetailPageDataResult =
   | { ok: true; data: PostDetailPageData }
-  // 만료 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 재조회(SSR 재실행)한다.
+  // 만료 · 무효 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 재조회(SSR 재실행)한다.
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
@@ -133,8 +133,8 @@ export async function getPostDetailPageData(
   } catch (error) {
     const apiError = toApiError(error);
 
-    // 로그인 상태에서 토큰 만료 → 클라이언트가 네이티브 갱신 후 SSR 재실행하도록 위임.
-    if (accessToken && apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    // 로그인 상태에서 토큰 만료 · 무효 → 클라이언트가 네이티브 갱신 후 SSR 재실행하도록 위임.
+    if (accessToken && isRefreshableAuthCode(apiError.code)) {
       return { ok: false, reason: "session-expired" };
     }
 

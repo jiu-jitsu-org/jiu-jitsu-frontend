@@ -5,7 +5,7 @@ import { isNativeBridgeAvailable, postToNative } from "./native-bridge";
  * 만료 토큰 복구 코디네이터.
  *
  * WHY: refreshToken은 네이티브 Keychain에만 있어 웹은 스스로 토큰을 갱신할 수 없다. BFF 호출이
- * 만료(백엔드 A0003)로 실패하면 네이티브에 `AUTH_TOKEN_REFRESH_REQUEST`를 보내 갱신을 위임하고,
+ * 만료 · 무효(백엔드 A0003 · A0006)로 실패하면 네이티브에 `AUTH_TOKEN_REFRESH_REQUEST`를 보내 갱신을 위임하고,
  * 네이티브가 새 토큰으로 세션을 재수립(AUTH_LOGIN_SUCCESS)할 때까지 기다린 뒤 호출부가 재시도한다.
  *
  * 갱신 완료/실패 통지는 브릿지 수신구를 소유한 `AuthProvider`가 establishSession 결과에 맞춰

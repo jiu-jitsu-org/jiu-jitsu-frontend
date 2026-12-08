@@ -34,9 +34,40 @@ export const ApiErrorCode = {
   ACCOUNT_SUSPENDED: "U0017",
   /** 403 만료된 액세스 토큰. 브라우저는 bffFetch가 네이티브 갱신·재시도로 처리한다. */
   EXPIRED_TOKEN: "A0003",
+  /**
+   * 401 유효하지 않은 액세스 토큰(서명이 맞지 않거나 서버가 더는 받지 않는 토큰). 토큰이 붙어 있으면 공개 조회도
+   * 이 코드로 거절된다. 만료(A0003)와 같이 앱에 갱신을 맡긴다 — `isRefreshableAuthCode`.
+   */
+  INVALID_TOKEN: "A0006",
+  /** 429 글 · 댓글 · 신고 요청 횟수 초과. 잠시 뒤 다시 하면 된다. */
+  RATE_LIMIT_EXCEEDED: "R0020",
   /** 500 서버 오류. */
   SERVER_ERROR: "SY002",
 } as const;
+
+/**
+ * 앱에 토큰 갱신을 맡기면 풀릴 수 있는 인증 실패인지 — 만료(A0003) · 무효(A0006).
+ * refreshToken은 네이티브에만 있어 웹은 갱신을 위임하고 다시 부른다(브라우저 bffFetch, SSR "session-expired",
+ * 대회 Server Action "expired"). 갱신이 안 되면 앱이 세션 만료로 정리한다.
+ */
+export function isRefreshableAuthCode(code: unknown): boolean {
+  return (
+    code === ApiErrorCode.EXPIRED_TOKEN || code === ApiErrorCode.INVALID_TOKEN
+  );
+}
+
+/**
+ * 로그인 안내를 띄울 실패인지 — 401 중 무효 토큰(A0006)은 뺀다.
+ * A0006은 bffFetch가 이미 앱에 갱신을 맡겼다가 안 된 응답이다. 갱신이 끝내 안 되면 앱이 "로그인 만료" 알럿과
+ * 게스트 전환을 하므로, 여기서 로그인 안내까지 띄우면 알럿이 겹친다. 만료(A0003, 403)처럼 일반 실패로 둔다.
+ * 코드 없는 401(BFF가 세션 쿠키가 없어 막음)은 지금처럼 로그인 안내.
+ */
+export function isLoginRequiredFailure(
+  status: number | undefined,
+  code: unknown,
+): boolean {
+  return status === 401 && code !== ApiErrorCode.INVALID_TOKEN;
+}
 
 export function isApiErrorBody(value: unknown): value is ApiErrorBody {
   if (typeof value !== "object" || value === null) {

@@ -1,13 +1,13 @@
 import { createGetBlockedMembersUseCase } from "@/features/community/application/community-use-case-factory";
 import type { BlockedMember } from "@/features/community/domain/blocked-member";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
 export type BlockedMembersPageDataResult =
   | { ok: true; members: BlockedMember[] }
   // 비로그인 — 앱 진입점(설정)은 로그인 상태에서만 보이고, URL 직접 진입이면 안내만 그린다.
   | { ok: false; reason: "guest" }
-  // 만료 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 SSR을 재실행한다.
+  // 만료 · 무효 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 SSR을 재실행한다.
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
@@ -15,7 +15,7 @@ export type BlockedMembersPageDataResult =
  * 차단한 회원(/community/blocked-users) Server Component용 페이지 쿼리.
  *
  * 로그인 전용 API라 토큰이 없으면 호출 자체를 하지 않는다(401 확정 왕복 방지).
- * 만료 토큰(A0003) 처리는 알림함(get-inbox-page-data)과 같다.
+ * 만료 · 무효 토큰(A0003 · A0006) 처리는 알림함(get-inbox-page-data)과 같다.
  */
 export async function getBlockedMembersPageData(): Promise<BlockedMembersPageDataResult> {
   const accessToken = await readSessionToken();
@@ -27,7 +27,7 @@ export async function getBlockedMembersPageData(): Promise<BlockedMembersPageDat
   } catch (error) {
     const apiError = toApiError(error);
 
-    if (apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    if (isRefreshableAuthCode(apiError.code)) {
       return { ok: false, reason: "session-expired" };
     }
 

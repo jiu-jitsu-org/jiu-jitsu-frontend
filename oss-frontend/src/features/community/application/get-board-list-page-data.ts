@@ -6,7 +6,7 @@ import type {
 } from "@/features/community/domain/post-summary";
 import { isDevelopmentRuntime } from "@/config/env";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiError, ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { ApiError, isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
 export type BoardListPageData = {
   list: PostList;
@@ -14,7 +14,7 @@ export type BoardListPageData = {
 
 export type BoardListPageDataResult =
   | { ok: true; data: BoardListPageData }
-  // 만료 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 인증 상태로 재조회한다.
+  // 만료 · 무효 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 인증 상태로 재조회한다.
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
@@ -28,10 +28,10 @@ export type BoardListPageDataResult =
  * 세션 토큰이 있으면 함께 넘겨 각 게시글의 viewer(liked/bookmarked/commented) 상태를 채운다
  * (비로그인도 목록 열람 가능). 에러는 공통 ApiError로 정규화해 호출부가 분기한다.
  *
- * 만료 토큰(A0003) 처리: 서버 컴포넌트는 네이티브 Keychain의 refreshToken에 접근할 수 없어
+ * 만료 · 무효 토큰(A0003 · A0006) 처리: 서버 컴포넌트는 네이티브 Keychain의 refreshToken에 접근할 수 없어
  * 토큰을 스스로 갱신할 수 없다. 그렇다고 익명으로 격하하면 네이티브(로그인)와 웹(비로그인)
  * 세션이 어긋나므로, "session-expired"만 알리고 실제 조회는 클라이언트로 위임한다. 클라이언트는
- * bffFetch로 다시 조회하면서 A0003을 네이티브 갱신·재시도로 복구해 인증 상태로 목록을 채운다.
+ * bffFetch로 다시 조회하면서 A0003 · A0006을 네이티브 갱신·재시도로 복구해 인증 상태로 목록을 채운다.
  *
  * sampleBelts는 `next dev`에서만 받아들인다 — 작성자에 예시 벨트·그랄을 얹는다(belt-avatar-sample).
  */
@@ -54,8 +54,8 @@ export async function getBoardListPageData(
   } catch (error) {
     const apiError = toApiError(error);
 
-    // 로그인 상태(토큰 있음)에서 토큰 만료 → 클라이언트가 네이티브 갱신 후 재조회하도록 위임.
-    if (accessToken && apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    // 로그인 상태(토큰 있음)에서 토큰 만료 · 무효 → 클라이언트가 네이티브 갱신 후 재조회하도록 위임.
+    if (accessToken && isRefreshableAuthCode(apiError.code)) {
       return { ok: false, reason: "session-expired" };
     }
 

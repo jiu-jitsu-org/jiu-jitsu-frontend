@@ -8,7 +8,7 @@ import {
   showAccountSuspended,
 } from "@/features/community/presentation/account-suspension-notice";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import {
   COMMENT_REACTION_BUTTON,
   COMMENT_REACTION_ICON,
@@ -104,7 +104,7 @@ export function CommentLikeButton({
         );
 
         if (!response.ok) {
-          if (response.status === 401) {
+          if (await isLoginRequiredResponse(response)) {
             loginRequested = true;
             requestNativeLogin("like");
           }

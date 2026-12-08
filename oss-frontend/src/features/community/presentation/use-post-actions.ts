@@ -13,7 +13,7 @@ import {
   trackContentSave,
 } from "@/features/community/presentation/reaction-analytics";
 import { currentScreenName, type ScreenName } from "@/shared/lib/analytics";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { useToast } from "@/shared/ui";
 
@@ -123,7 +123,7 @@ export function usePostActions(
         });
 
         if (!response.ok) {
-          if (response.status === 401) {
+          if (await isLoginRequiredResponse(response)) {
             // 비로그인 → 네이티브 로그인 유도(소프트)
             loginRequested = true;
             requestNativeLogin(kind === "like" ? "like" : "save");

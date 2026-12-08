@@ -3,7 +3,7 @@ import type { InboxNotification } from "@/features/community/domain/inbox-notifi
 import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
 import type { CompetitionAlertSettings } from "@/features/competition/domain/competition-alert";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
 export type InboxPageDataResult =
   | {
@@ -17,7 +17,7 @@ export type InboxPageDataResult =
     }
   // 비로그인 — 앱은 진입점이 없고(종 아이콘 미노출), URL 직접 진입이면 안내만 그린다.
   | { ok: false; reason: "guest" }
-  // 만료 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 SSR을 재실행한다.
+  // 만료 · 무효 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 SSR을 재실행한다.
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
@@ -25,7 +25,7 @@ export type InboxPageDataResult =
  * 알림함(/community/notifications) Server Component용 페이지 쿼리 (#187).
  *
  * 로그인 전용 API라 토큰이 없으면 호출 자체를 하지 않는다(401 확정 왕복 방지).
- * 만료 토큰(A0003) 처리는 내 커뮤니티 활동(get-my-activity-page-data)과 같다.
+ * 만료 · 무효 토큰(A0003 · A0006) 처리는 내 커뮤니티 활동(get-my-activity-page-data)과 같다.
  * 대회 마감 알림(#377 · #422)은 같은 목록에 서버가 섞어 준다.
  */
 export async function getInboxPageData(): Promise<InboxPageDataResult> {
@@ -41,7 +41,7 @@ export async function getInboxPageData(): Promise<InboxPageDataResult> {
   } catch (error) {
     const apiError = toApiError(error);
 
-    if (apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    if (isRefreshableAuthCode(apiError.code)) {
       return { ok: false, reason: "session-expired" };
     }
 
