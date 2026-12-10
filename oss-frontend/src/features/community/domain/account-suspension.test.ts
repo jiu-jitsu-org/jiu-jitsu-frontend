@@ -60,18 +60,19 @@ test("다른 403(로그인 필요 U0001 · 만료 토큰 A0003)과 본문 없음
   assert.equal(readAccountSuspension("U0017"), null);
 });
 
-test("기간 정지는 사유 · 끝나는 때(M월 D일 HH:mm) · 이의 제기 기한을 알린다", () => {
-  const notice = accountSuspendedNotice({
-    until: "2026-12-20T15:00:00+09:00",
-    startedAt: "2026-12-13T15:00:00+09:00",
-    reason: "PROFANITY",
-    reasonDetail: null,
-  });
-  assert.equal(notice.title, "이용이 제한된 계정이에요");
-  assert.equal(
-    notice.message,
-    "운영정책 위반(욕설·비방)으로 12월 20일 15:00까지 글·댓글 쓰기, 밸런스 게임 참여, 신고, 프로필 수정이 제한됐어요.\n" +
-      "이의가 있으면 제한된 날(12월 13일)부터 7일 안에 jiujitsulab.team@gmail.com으로 알려 주세요.",
+test("기간 정지는 끝나는 때(M월 D일 HH:mm)를 제목에, 사유 · 이의 제기 기한을 본문에 쓴다", () => {
+  assert.deepEqual(
+    accountSuspendedNotice({
+      until: "2026-12-20T15:00:00+09:00",
+      startedAt: "2026-12-13T15:00:00+09:00",
+      reason: "PROFANITY",
+      reasonDetail: null,
+    }),
+    {
+      title: "12월 20일 15:00까지 제한돼요",
+      message:
+        "운영정책 위반(욕설·비방) 때문이에요. 이의는 12월 13일부터 7일 안에 메일로 알려 주세요.",
+    },
   );
 });
 
@@ -82,48 +83,52 @@ test("시각은 기기 타임존이 아니라 KST로 쓴다", () => {
     until: "2026-12-20T06:30:00Z",
     startedAt: "2026-12-12T15:10:00Z",
   });
-  assert.match(notice.message, /12월 20일 15:30까지/);
-  assert.match(notice.message, /제한된 날\(12월 13일\)부터/);
-  assert.match(
-    accountSuspendedNotice({ ...NONE, until: "2027-01-05T09:05:00+09:00" }).message,
-    /1월 5일 09:05까지/,
+  assert.equal(notice.title, "12월 20일 15:30까지 제한돼요");
+  assert.match(notice.message, /이의는 12월 13일부터/);
+  assert.equal(
+    accountSuspendedNotice({ ...NONE, until: "2027-01-05T09:05:00+09:00" }).title,
+    "1월 5일 09:05까지 제한돼요",
   );
 });
 
-test("사유 — 기타는 운영자가 적은 사유, 모르면 괄호 없이", () => {
+test("사유 — 기타는 운영자가 적은 사유(12자 넘으면 말줄임), 모르면 괄호 없이", () => {
+  const until = "2026-12-20T15:00:00+09:00";
+  assert.match(
+    accountSuspendedNotice({ ...NONE, until, reason: "OTHER", reasonDetail: "도배" })
+      .message,
+    /^운영정책 위반\(도배\) 때문이에요\./,
+  );
   assert.match(
     accountSuspendedNotice({
       ...NONE,
-      until: "2026-12-20T15:00:00+09:00",
+      until,
       reason: "OTHER",
-      reasonDetail: "도배",
+      reasonDetail: "같은 글을 여러 번 올려 도배한 경우",
     }).message,
-    /^운영정책 위반\(도배\)으로/,
+    /^운영정책 위반\(같은 글을 여러 번 올\u2026\) 때문이에요\./,
   );
   assert.match(
-    accountSuspendedNotice({ ...NONE, until: "2026-12-20T15:00:00+09:00", reason: "OTHER" })
-      .message,
-    /^운영정책 위반\(기타\)으로/,
+    accountSuspendedNotice({ ...NONE, until, reason: "OTHER" }).message,
+    /^운영정책 위반\(기타\) 때문이에요\./,
   );
-  assert.match(
-    accountSuspendedNotice({ ...NONE, until: "2026-12-20T15:00:00+09:00" }).message,
-    /^운영정책 위반으로 12월 20일 15:00까지.*\n이의가 있으면 제한된 날부터 7일 안에/,
+  assert.equal(
+    accountSuspendedNotice({ ...NONE, until }).message,
+    "운영정책 위반 때문이에요. 이의는 제한된 날부터 7일 안에 메일로 알려 주세요.",
   );
 });
 
-test("영구 차단(끝나는 때 없음)은 시작한 날부터 영구히 제한됐다고 알린다", () => {
-  assert.equal(
+test("영구 차단(끝나는 때 없음)은 제목만 다르고 본문은 같은 틀", () => {
+  assert.deepEqual(
     accountSuspendedNotice({
       ...NONE,
       startedAt: "2026-12-10T10:00:00+09:00",
       reason: "HATE",
-    }).message,
-    "운영정책 위반(혐오·괴롭힘)으로 2026년 12월 10일부터 계정 이용이 영구히 제한됐어요.\n" +
-      "이 결정에 이의가 있으면 제한된 날부터 7일 안에 jiujitsulab.team@gmail.com으로 닉네임과 가입한 로그인 방법을 적어 보내 주세요.",
-  );
-  assert.match(
-    accountSuspendedNotice(NONE).message,
-    /^운영정책 위반으로 계정 이용이 영구히 제한됐어요\./,
+    }),
+    {
+      title: "계정 이용이 영구히 제한됐어요",
+      message:
+        "운영정책 위반(혐오·괴롭힘) 때문이에요. 이의는 12월 10일부터 7일 안에 메일로 알려 주세요.",
+    },
   );
 });
 

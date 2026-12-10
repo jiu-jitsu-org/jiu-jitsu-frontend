@@ -123,14 +123,11 @@ export function formatKstMonthDayTime(iso: string): string {
   return `${date.month}월 ${date.day}일 ${hh}:${mm}`;
 }
 
-/**
- * 날짜 "M월 D일" (KST). withYear면 "YYYY년 M월 D일". 파싱할 수 없으면 빈 문자열.
- */
-export function formatKstDate(iso: string, withYear = false): string {
+/** 날짜 "M월 D일" (KST). 파싱할 수 없으면 빈 문자열. */
+export function formatKstDate(iso: string): string {
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return "";
 
   const date = kstCalendar(time);
-  const monthDay = `${date.month}월 ${date.day}일`;
-  return withYear ? `${date.year}년 ${monthDay}` : monthDay;
+  return `${date.month}월 ${date.day}일`;
 }

@@ -82,55 +82,60 @@ export function readAccountSuspension(body: unknown): AccountSuspension | null {
   };
 }
 
+/**
+ * 기타 사유는 운영자가 적은 말이라 길 수 있다 — iOS 알럿 본문은 3줄까지라(AppAlertConfiguration 기본값)
+ * 이 길이에서 말줄임해 본문이 3줄을 넘지 않게 한다(393pt · 375pt 폭에서 잼).
+ */
+const REASON_DETAIL_MAX = 12;
+
 /** "운영정책 위반(욕설·비방)" — 사유를 모르면 괄호 없이. */
 function violationPhrase(suspension: AccountSuspension): string {
   const { reason, reasonDetail } = suspension;
-  const label =
-    reason === null
-      ? null
-      : reason === "OTHER"
-        ? (reasonDetail ?? "기타")
-        : REASON_LABEL[reason];
+  let label: string | null = null;
+  if (reason === "OTHER") {
+    const detail = reasonDetail ?? "기타";
+    label =
+      [...detail].length > REASON_DETAIL_MAX
+        ? `${[...detail].slice(0, REASON_DETAIL_MAX).join("")}…`
+        : detail;
+  } else if (reason !== null) {
+    label = REASON_LABEL[reason];
+  }
   return label ? `운영정책 위반(${label})` : "운영정책 위반";
 }
 
 export type AccountSuspendedNotice = {
+  /** 한 줄에 들어가는 제목(iOS 알럿 제목은 2줄까지). */
   title: string;
-  /** 줄바꿈(\n)으로 나뉜 본문. */
+  /** 3줄 안에 들어가는 본문(iOS 알럿 본문은 3줄까지). */
   message: string;
 };
 
 /**
- * 정지 안내 문구(#716 P0-8, 영구 차단은 P0-3 차단 화면 문구).
- * - 기간 정지: "운영정책 위반(욕설·비방)으로 12월 20일 15:00까지 글·댓글 쓰기, … 제한됐어요." + 이의 제기 안내
- * - 영구 차단(끝나는 때 없음): "운영정책 위반(욕설·비방)으로 2026년 12월 10일부터 계정 이용이 영구히 제한됐어요." + 이의 제기 안내
- * 날짜를 읽을 수 없으면 그 부분만 빼고 말이 되게 쓴다.
+ * 정지 안내 문구(#716 P0-8, 영구 차단은 P0-3).
+ * 앱 알럿 본문이 3줄에서 잘려, 끝나는 때는 제목에 두고 본문은 사유 · 이의 제기 기한만 쓴다.
+ * 제한되는 기능 목록은 막힌 순간에 뜨는 안내라 빼고, 메일 주소 · 적을 내용은 '메일로 문의'가 연 메일에 채운다.
+ * - 기간 정지: "12월 20일 15:00까지 제한돼요" / "운영정책 위반(욕설·비방) 때문이에요. 이의는 12월 13일부터 7일 안에 메일로 알려 주세요."
+ * - 영구 차단(끝나는 때 없음): "계정 이용이 영구히 제한됐어요" / 같은 본문
+ * 시작한 날을 읽을 수 없으면 "제한된 날부터"로 쓴다.
  */
 export function accountSuspendedNotice(
   suspension: AccountSuspension,
 ): AccountSuspendedNotice {
-  const violation = violationPhrase(suspension);
-  const title = "이용이 제한된 계정이에요";
-
-  if (!suspension.until) {
-    const since = suspension.startedAt
-      ? `${formatKstDate(suspension.startedAt, true)}부터 `
-      : "";
-    return {
-      title,
-      message:
-        `${violation}으로 ${since}계정 이용이 영구히 제한됐어요.\n` +
-        `이 결정에 이의가 있으면 제한된 날부터 7일 안에 ${SANCTION_APPEAL_EMAIL}으로 닉네임과 가입한 로그인 방법을 적어 보내 주세요.`,
-    };
-  }
-
   const appealFrom = suspension.startedAt
-    ? `제한된 날(${formatKstDate(suspension.startedAt)})부터`
-    : "제한된 날부터";
+    ? formatKstDate(suspension.startedAt)
+    : "제한된 날";
+  const message = `${violationPhrase(suspension)} 때문이에요. 이의는 ${appealFrom}부터 7일 안에 메일로 알려 주세요.`;
+
+  const until = suspension.until
+    ? formatKstMonthDayTime(suspension.until)
+    : "";
   return {
-    title,
-    message:
-      `${violation}으로 ${formatKstMonthDayTime(suspension.until)}까지 글·댓글 쓰기, 밸런스 게임 참여, 신고, 프로필 수정이 제한됐어요.\n` +
-      `이의가 있으면 ${appealFrom} 7일 안에 ${SANCTION_APPEAL_EMAIL}으로 알려 주세요.`,
+    title: until ? `${until}까지 제한돼요` : "계정 이용이 영구히 제한됐어요",
+    message,
   };
 }
+
+/** 이의 제기 메일에 미리 채울 본문 — 운영자가 계정을 찾을 수 있게 적을 것을 알려 준다. */
+export const SANCTION_APPEAL_MAIL_BODY =
+  "닉네임:\n가입한 로그인 방법(카카오 · Apple 등):\n이의 내용:\n";
