@@ -341,7 +341,7 @@ export function CommentInputBar({
         const suspension = readAccountSuspension(reject);
         if (suspension) {
           // 정지된 계정(403 U0017) — 다시 해도 막힌다. 쓴 글은 그대로 두고 언제까지 막혔는지 알린다.
-          showAccountSuspended(toast, suspension, "write");
+          showAccountSuspended(toast, suspension);
         } else if (code === ApiErrorCode.FORBIDDEN_WORD) {
           // 금칙어 거절(#504) — 쓴 글은 그대로 두고 표현을 고치게 한다.
           toast.show("사용할 수 없는 표현이 있어요", {

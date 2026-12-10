@@ -145,7 +145,7 @@ export function CommentLikeButton({
       setLiked(serverLiked);
       setCount(serverCount);
       if (suspension) {
-        showAccountSuspended(toast, suspension, "like");
+        showAccountSuspended(toast, suspension);
       } else if (!loginRequested) {
         toast.show("좋아요를 반영하지 못했어요", { tone: "error" });
       }

@@ -1,10 +1,15 @@
 import {
-  accountSuspendedMessage,
+  accountSuspendedNotice,
   readAccountSuspension,
+  SANCTION_APPEAL_EMAIL,
   type AccountSuspension,
-  type SuspendedAction,
 } from "@/features/community/domain/account-suspension";
+import { trackErrorShown } from "@/shared/lib/analytics";
 import { ApiErrorCode } from "@/shared/lib/http/api-error";
+import {
+  isNativeBridgeAvailable,
+  requestNativeConfirm,
+} from "@/shared/lib/native-bridge";
 import type { useToast } from "@/shared/ui";
 
 /**
@@ -22,17 +27,48 @@ export async function readAccountSuspensionOf(
   return readAccountSuspension(json?.details);
 }
 
+const SUSPENSION_ERROR = {
+  status: 403,
+  code: ApiErrorCode.ACCOUNT_SUSPENDED,
+} as const;
+
+/** 이의 제기 메일 — 앱 웹뷰는 mailto를 기기 메일 앱으로 넘긴다(iOS WebEnvironment · Android WebViewPage). */
+function openAppealMail(): void {
+  const subject = encodeURIComponent("이용 제한 이의 제기");
+  window.location.href = `mailto:${SANCTION_APPEAL_EMAIL}?subject=${subject}`;
+}
+
 /**
- * 정지 안내 — 다른 거절 안내(댓글 글자 수 상한 등)와 같은 경고 토스트.
+ * 정지 안내(#716) — 사유 · 끝나는 때 · 이의 제기 메일까지 두 문장이라 2초 토스트로는 읽을 수 없어,
+ * 앱에서는 기존 확인 알럿(`SHOW_CONFIRM_DIALOG`, 계약 변경 없음)으로 띄우고 '메일로 문의'를 누르면 메일 앱을 연다.
+ * 브릿지가 없는 브라우저(개발 · 데모)는 지금처럼 경고 토스트로 둔다.
  * 오류 기록(error_shown)에는 403 + U0017로 남는다.
  */
 export function showAccountSuspended(
   toast: ReturnType<typeof useToast>,
   suspension: AccountSuspension,
-  action: SuspendedAction,
 ): void {
-  toast.show(accountSuspendedMessage(suspension, action), {
-    tone: "warning",
-    error: { status: 403, code: ApiErrorCode.ACCOUNT_SUSPENDED },
-  });
+  const notice = accountSuspendedNotice(suspension);
+  const showToast = () =>
+    toast.show(notice.message, { tone: "warning", error: SUSPENSION_ERROR });
+
+  if (!isNativeBridgeAvailable()) {
+    showToast();
+    return;
+  }
+
+  trackErrorShown(SUSPENSION_ERROR);
+  requestNativeConfirm({
+    title: notice.title,
+    message: notice.message,
+    confirmText: "메일로 문의",
+    cancelText: "닫기",
+  })
+    .then((result) => {
+      if (result === "confirm") openAppealMail();
+    })
+    .catch(() => {
+      // 브릿지가 있다고 봤지만 전송에 실패한 경우 — 토스트로라도 알린다(기록은 위에서 이미 남김).
+      toast.show(notice.message, { tone: "warning" });
+    });
 }
