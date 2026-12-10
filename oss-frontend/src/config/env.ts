@@ -108,3 +108,29 @@ export function getAnalyticsMeasurementId(): string | null {
   const value = process.env.GA_MEASUREMENT_ID?.trim();
   return value && GA_MEASUREMENT_ID_PATTERN.test(value) ? value : null;
 }
+
+/** 안드로이드 서명 인증서 SHA-256 지문 형식(`AA:BB:…`, 32바이트). */
+const ANDROID_CERT_SHA256_PATTERN = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+
+/**
+ * Android App Links 검증 파일(`/.well-known/assetlinks.json`, #713)에 실을 서명 지문 — 서버 전용 env `ANDROID_APP_CERT_SHA256`.
+ *
+ * WHY 서버 env인가: 도메인마다 지문이 다르다(dev = debug 서명, 운영 = Play 앱 서명 키). 같은 빌드가 dev · 운영에 올라가
+ * `NEXT_PUBLIC_*`로는 나눌 수 없다. 쉼표로 여러 개, 대문자로 맞추고 형식이 아닌 값 · 중복은 버린다. 없으면 빈 배열.
+ */
+export function getAndroidAppCertFingerprints(): string[] {
+  const entries = (process.env.ANDROID_APP_CERT_SHA256 ?? "")
+    .split(",")
+    .map((value) => value.trim().toUpperCase())
+    .filter(Boolean);
+  const values = entries.filter((value) => ANDROID_CERT_SHA256_PATTERN.test(value));
+
+  // 버린 값이 있으면 서버 로그에 개수만 남긴다 — 빈 배열이 나가 앱 링크 검증이 실패할 때 원인을 찾을 수 있게.
+  if (values.length < entries.length) {
+    console.warn(
+      `[env] ANDROID_APP_CERT_SHA256: ${entries.length - values.length}개 값이 AA:BB:… (SHA-256 32바이트) 형식이 아니라 assetlinks.json에서 뺐습니다.`,
+    );
+  }
+
+  return [...new Set(values)];
+}
