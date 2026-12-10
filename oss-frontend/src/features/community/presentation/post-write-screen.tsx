@@ -1364,7 +1364,7 @@ export function PostWriteScreen({
       }
       // 정지된 계정(403 U0017)은 다시 해도 막힌다 — 재시도 안내 대신 언제까지 막혔는지 알린다. 쓴 내용은 그대로 둔다.
       if (error instanceof WriteRequestError && error.suspension) {
-        showAccountSuspended(toast, error.suspension, "write");
+        showAccountSuspended(toast, error.suspension);
         return;
       }
       // 작성 화면을 서버 TEMP 정리 주기보다 오래 켜 둬 첨부 id가 지워졌으면(C0000) 썸네일을 ↻로 되돌려

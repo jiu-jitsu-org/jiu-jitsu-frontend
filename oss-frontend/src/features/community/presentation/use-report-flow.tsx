@@ -162,7 +162,7 @@ export function useReportFlow() {
         // 정지된 계정(403 U0017)은 다시 해도 막힌다 — 일반 실패 대신 언제까지 막혔는지 알린다.
         const suspension = readAccountSuspension(reject);
         if (suspension) {
-          showAccountSuspended(toast, suspension, "report");
+          showAccountSuspended(toast, suspension);
           return false;
         }
         // 짧은 시간에 너무 많이 신고함(429 R0020) — 잠시 뒤 다시 하면 된다고 알린다.

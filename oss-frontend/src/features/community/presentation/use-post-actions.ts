@@ -181,7 +181,7 @@ export function usePostActions(
       setState((prev) => applyToggle(prev, kind, settled));
       // 말없이 꺼지면 눌렸는지 알 수 없다(망 끊김 · 지워진 글) — 401은 로그인 안내가 대신한다.
       if (suspension) {
-        showAccountSuspended(toast, suspension, "like");
+        showAccountSuspended(toast, suspension);
       } else if (!loginRequested) {
         toast.show(
           kind === "like"
