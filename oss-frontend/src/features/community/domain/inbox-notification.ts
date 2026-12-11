@@ -20,7 +20,13 @@ export type InboxNotificationType =
    * 어제 투표한 밸런스 게임 결과(#683) — 다음 날 11:55까지 결과를 안 본 투표자에게 서버가 보낸다(총 투표 5명 미만인 판은
    * 보내지 않음, jiu-jitsu-backend#291). 누르면 끝난 판 상세(actionType BALANCE_DETAIL). 제목 · 본문은 서버 문구 그대로다.
    */
-  | "BALANCE_RESULT";
+  | "BALANCE_RESULT"
+  /**
+   * 계정 제재 안내(#721) — 운영자가 경고 · 7일 · 30일 정지를 줄 때 서버가 알림함에만 남긴다(푸시 없음, 알림 설정으로 끌 수 없음,
+   * jiu-jitsu-backend#371). 제목 · 본문은 서버 문구 그대로 — 본문에 사유 · 기간 · 이의 제기 방법이 다 들어 있어 잘라 보이지 않는다.
+   * 이동할 곳이 없다(actionType 없음) — 누르면 읽음 처리만 한다.
+   */
+  | "ACCOUNT_SANCTIONED";
 
 /**
  * 셀을 탭했을 때 열 대상 — actionType + data를 해석한 결과.
@@ -88,6 +94,14 @@ export function isCompetitionNotification(
     notification.type === "COMPETITION_EARLY_BIRD_DEADLINE" ||
     notification.type === "COMPETITION_REGISTRATION_DEADLINE"
   );
+}
+
+/**
+ * 계정 안내 알림인지(#721) — 안내 아이콘을 달고 본문을 줄 수 제한 없이 전부 보여 준다.
+ * 약관이 "사유와 기간을 알림함으로 알린다"고 약속한 알림이라 한 줄로 자르면 기간 · 이의 제기 방법이 안 보인다.
+ */
+export function isAccountNotice(notification: InboxNotification): boolean {
+  return notification.type === "ACCOUNT_SANCTIONED";
 }
 
 /** 알림함 노출 기간(일). 푸터 안내 문구에 쓴다. 기간 필터 자체는 서버 몫이다(backend#154). */
