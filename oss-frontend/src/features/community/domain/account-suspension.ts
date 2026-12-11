@@ -19,6 +19,16 @@ export type AccountSuspension = {
   reasonDetail: string | null;
 };
 
+/**
+ * 영구 차단인지 — 끝나는 때가 없는 정지(#716 P0-3).
+ * 끝나는 때를 읽지 못한 기간 정지도 여기에 들어가지만, 앱에 넘겼을 때 갱신이 되면 지금처럼 정지 알럿을
+ * 띄우므로 잘못 막지 않는다. 앱이 방금 갱신한 토큰을 다시 주는 경우(서버에 묻지 않음)도 알럿으로 떨어지고,
+ * 차단 화면은 다음 재발급 때 뜬다.
+ */
+export function isPermanentSuspension(suspension: AccountSuspension): boolean {
+  return suspension.until === null;
+}
+
 /** backend `SanctionReason`. */
 export type SanctionReason =
   | "PROFANITY"

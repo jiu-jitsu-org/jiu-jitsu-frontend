@@ -221,7 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (state?.authenticated) {
         notifySessionRefreshed();
       } else {
-        notifySessionRefreshFailed();
+        notifySessionRefreshFailed("not-established");
       }
 
       // 로그인 성공으로 세션이 수립됐다면 보관한 행위를 복귀한다.

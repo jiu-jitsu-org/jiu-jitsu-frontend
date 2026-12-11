@@ -3,10 +3,16 @@ import { test } from "node:test";
 
 import {
   accountSuspendedNotice,
+  isPermanentSuspension,
   readAccountSuspension,
   type AccountSuspension,
 } from "@/features/community/domain/account-suspension";
 import { normalizeAccountSuspensionBody } from "@/features/community/infrastructure/account-suspension-dto";
+import { isRefreshableAuthCode } from "@/shared/lib/http/api-error";
+import {
+  SessionRefreshError,
+  waitForSessionRefresh,
+} from "@/shared/lib/native-bridge/session-refresh";
 
 const NONE: AccountSuspension = {
   until: null,
@@ -164,4 +170,44 @@ test("BFF는 타임존 없는 서버 시각(KST)에 +09:00을 붙이고, 다른 
   const other = { code: "U0001", message: "로그인이 필요합니다." };
   assert.equal(normalizeAccountSuspensionBody(other), other);
   assert.equal(normalizeAccountSuspensionBody(undefined), undefined);
+});
+
+test("끝나는 때가 없는 정지만 영구 차단으로 보고 앱 차단 화면에 넘긴다(#716 P0-3)", () => {
+  assert.equal(isPermanentSuspension(NONE), true);
+  assert.equal(
+    isPermanentSuspension({ ...NONE, until: "2026-12-20T15:00:00+09:00" }),
+    false,
+  );
+});
+
+test("영구 정지(U0018)는 갱신 대상이 아니다 — 앱이 답하지 않으면 15초 뒤 '로그인 만료'가 된다", () => {
+  assert.equal(isRefreshableAuthCode("U0018"), false);
+  assert.equal(isRefreshableAuthCode("A0003"), true);
+  assert.equal(isRefreshableAuthCode("A0006"), true);
+});
+
+test("영구 차단 넘기기 — 앱이 세션을 끝내면 ended, 갱신되면 refreshed, 답이 없거나 다른 실패면 no-answer", async () => {
+  assert.equal(await waitForSessionRefresh(50, async () => {}), "refreshed");
+  assert.equal(
+    await waitForSessionRefresh(50, () =>
+      Promise.reject(new SessionRefreshError("ended", "session expired")),
+    ),
+    "ended",
+  );
+  for (const failure of ["not-established", "timeout", "unavailable"] as const) {
+    assert.equal(
+      await waitForSessionRefresh(50, () =>
+        Promise.reject(new SessionRefreshError(failure, failure)),
+      ),
+      "no-answer",
+    );
+  }
+  assert.equal(
+    await waitForSessionRefresh(50, () => Promise.reject(new Error("x"))),
+    "no-answer",
+  );
+  assert.equal(
+    await waitForSessionRefresh(20, () => new Promise<void>(() => {})),
+    "no-answer",
+  );
 });
