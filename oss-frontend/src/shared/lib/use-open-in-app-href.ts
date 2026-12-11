@@ -4,9 +4,9 @@ import { useSyncExternalStore } from "react";
 
 import {
   APP_STORE_URL,
+  buildAndroidOpenInAppUrl,
   buildOpenInAppUrl,
   isAndroidUserAgent,
-  PLAY_STORE_URL,
 } from "@/shared/lib/app-link";
 
 // 현재 주소는 클라이언트 전용(window) 외부 상태다.
@@ -32,7 +32,8 @@ const getIsAndroidOnServer = () => false;
  * 브라우저면 배너가 서버 HTML부터 그려지지만(#510) 하이드레이션 전에는 미설치 폴백(onClick)이 붙지 않아,
  * 스킴 주소를 미리 넣으면 앱이 없는 사람(공유 링크를 받은 사람 대부분)이 오류 알림에서 멈춘다 — 그래서 그대로 둔다.
  *
- * 안드로이드는 Play 스토어 앱 페이지다(#520, PLAY_STORE_URL). 하이드레이션 전에는 위와 같이 App Store.
+ * 안드로이드는 같은 앱 주소를 Chrome `intent:`로 감싼다(#713) — 앱이 없으면 브라우저가 Play 스토어로 보낸다.
+ * 하이드레이션 전에는 위와 같이 App Store.
  *
  * 상단 배너와 "앱에서 계속하기" 다이얼로그가 함께 쓴다.
  */
@@ -50,5 +51,7 @@ export function useOpenInAppHref(): string {
   );
 
   if (!currentUrl) return APP_STORE_URL;
-  return android ? PLAY_STORE_URL : buildOpenInAppUrl(currentUrl);
+  return android
+    ? buildAndroidOpenInAppUrl(currentUrl)
+    : buildOpenInAppUrl(currentUrl);
 }
