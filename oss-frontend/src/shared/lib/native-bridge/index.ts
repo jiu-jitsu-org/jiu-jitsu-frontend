@@ -70,9 +70,16 @@ export type {
   NativeSelectSheetOutcome,
 } from "./native-dialog";
 export {
+  isSessionEndedByApp,
   notifySessionRefreshed,
   notifySessionRefreshFailed,
   refreshSessionViaBridge,
+  SessionRefreshError,
+  waitForSessionRefresh,
+} from "./session-refresh";
+export type {
+  SessionRefreshFailure,
+  SessionRefreshOutcome,
 } from "./session-refresh";
 export { NativePageReady } from "./native-page-ready";
 export { useNativeSheetOpen } from "./native-sheet-open";
