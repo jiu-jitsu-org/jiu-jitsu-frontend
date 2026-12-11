@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
-import { OutboundMessageType, type SheetOpenPayload } from "./messages";
-import { postToNative, supportsNativeMessage } from "./native-bridge";
+import {
+  InboundMessageType,
+  OutboundMessageType,
+  type SheetOpenPayload,
+} from "./messages";
+import { isLeaveGuardMounted } from "./native-leave-guard";
+import {
+  postToNative,
+  registerWebBridge,
+  supportsNativeMessage,
+} from "./native-bridge";
 
 /** 지금 화면에 떠 있는 웹 시트 수. 겹쳐 열린 시트가 하나라도 남아 있으면 앱 탭 바를 돌려놓지 않는다. */
 let openSheetCount = 0;
@@ -70,4 +79,55 @@ export function useNativeSheetOpen(active: boolean, dimmed: boolean): void {
       queueSync();
     };
   }, [active]);
+}
+
+/** 열려 있는(내려가는 중 제외) 시트의 닫기, 열린 순서대로. 맨 끝이 맨 위 시트다. */
+const openSheetStack: Array<{ dismiss: () => void }> = [];
+let unregisterBack: (() => void) | null = null;
+
+function handleBackPressed(): void {
+  // 글쓰기 · 수정 · 오류 화면은 이탈 가드가 같은 메시지로 한 단계 위(시트 닫기 포함)를 처리한다 — 한 번의 뒤로를 두 곳이 받지 않게.
+  if (isLeaveGuardMounted()) return;
+  // 닫기를 부른 시트는 바로 뺀다 — 다 그리기 전에 뒤로가 한 번 더 오면 같은 시트를 또 닫지 않고(관심 대회 알림은 '나중에'가
+  // 서버에 두 번 남는다) 그 아래 시트를 닫는다. 시트의 onDismiss는 모두 바로 닫으므로 빼도 스택이 어긋나지 않는다.
+  openSheetStack.pop()?.dismiss();
+}
+
+/**
+ * 앱의 시스템 뒤로(`BACK_PRESSED`)로 맨 위 웹 시트 하나를 닫는다(#714 · jiu-jitsu-android#32).
+ *
+ * 안드로이드 앱은 첫 화면(홈 · 대회 탭)에서 `SET_SHEET_OPEN open:true`를 받은 동안 시스템 뒤로를 웹에 넘긴다 —
+ * 시트는 브라우저 기록을 쌓지 않아 앱 혼자서는 닫을 수 없다. 받으면 X · 딤 탭과 같은 `onDismiss`를 부르고,
+ * 다 내려가면 `useNativeSheetOpen`이 지금처럼 open:false를 알린다.
+ *
+ * - 맨 위 = 마지막에 열린 시트. `open`이 true인 동안만 쌓이므로 내려가는 중인 시트는 대상이 아니고, 남은 게 없으면 무시한다.
+ * - 이탈 가드가 붙은 문서에서는 가드에 맡기고 아무것도 하지 않는다.
+ * - iOS 앱 · 브라우저는 첫 화면에 이 메시지를 보내지 않아 변화가 없다.
+ *
+ * 리스너는 시트마다 걸지 않고, 열린 시트가 있는 동안 하나만 둔다 — 겹친 시트가 한 번에 같이 닫히지 않게.
+ */
+export function useNativeSheetBack(open: boolean, onDismiss: () => void): void {
+  const onDismissRef = useRef(onDismiss);
+
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    // X · 딤으로 닫히면 open false 렌더의 정리에서 빠진다. 뒤로로 닫혔으면 이미 빠져 있다.
+    const entry = { dismiss: () => onDismissRef.current() };
+    openSheetStack.push(entry);
+    unregisterBack ??= registerWebBridge((message) => {
+      if (message.type === InboundMessageType.BACK_PRESSED) handleBackPressed();
+    });
+    return () => {
+      const index = openSheetStack.indexOf(entry);
+      if (index >= 0) openSheetStack.splice(index, 1);
+      if (openSheetStack.length === 0) {
+        unregisterBack?.();
+        unregisterBack = null;
+      }
+    };
+  }, [open]);
 }
