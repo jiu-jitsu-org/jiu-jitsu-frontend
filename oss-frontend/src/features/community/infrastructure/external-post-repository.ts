@@ -323,7 +323,7 @@ export class ExternalPostRepository implements PostRepository {
 
   async getPostList(query: BoardListQuery): Promise<PostList> {
     // Spring 객체 쿼리(boardListRequest/pageable)는 평탄한 쿼리스트링으로 펼쳐 전송한다.
-    // undefined 값(categoryId/searchKeyword/sort)은 HttpClient가 알아서 생략한다.
+    // undefined 값(categoryId/searchKeyword/cursorId/sort)은 HttpClient가 알아서 생략한다.
     const response = await this.httpClient.get<Envelope<BoardListDto>>({
       path: BOARD_ENDPOINT_PATH,
       query: {
@@ -333,6 +333,7 @@ export class ExternalPostRepository implements PostRepository {
         competitionId: query.competitionId,
         page: query.page,
         size: query.size,
+        cursorId: query.cursorId,
         sort: query.sort,
       },
     });
