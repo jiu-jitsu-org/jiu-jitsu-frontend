@@ -6,29 +6,50 @@
  * across every policy document and makes the visual style consistent.
  */
 
+import type { PolicyVersion } from "../domain/policy-versions";
+
+/**
+ * appBar: 앱 서브뷰로 열렸을 때만 위에 붙이는 뒤로 앱바(PolicySubviewAppBar). 설정 약관 웹뷰 ·
+ * 브라우저에서는 넘기지 않아 지금 모양 그대로다.
+ * version: 머리에 버전 · 공고일 · 시행일을 적는다(약관 · 정책 문서). 고객 지원 같은 안내 페이지는 넘기지 않는다.
+ */
 export function PolicyDocument({
   title,
   subtitle,
+  version,
+  appBar,
   children,
 }: {
   title: string;
   subtitle?: string;
+  version?: PolicyVersion;
+  appBar?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <main className="app-wide-page min-h-screen bg-white px-6 py-12 text-zinc-900">
-      <article className="mx-auto w-full max-w-3xl leading-7">
-        <header className="border-b border-zinc-200 pb-6">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {title}
-          </h1>
-          {subtitle ? (
-            <p className="mt-3 text-sm text-zinc-600">{subtitle}</p>
-          ) : null}
-        </header>
-        <div className="space-y-10 pt-2">{children}</div>
-      </article>
-    </main>
+    <>
+      {appBar}
+      <main className="app-wide-page min-h-screen bg-white px-6 py-12 text-zinc-900">
+        <article className="mx-auto w-full max-w-3xl leading-7">
+          <header className="border-b border-zinc-200 pb-6">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {title}
+            </h1>
+            {subtitle ? (
+              <p className="mt-3 text-sm text-zinc-600">{subtitle}</p>
+            ) : null}
+            {version ? (
+              <ul className="mt-3 space-y-0.5 text-sm text-zinc-600">
+                <li>버전: {version.version}</li>
+                <li>공고일: {version.announcedOn}</li>
+                <li>시행일: {version.effectiveOn}</li>
+              </ul>
+            ) : null}
+          </header>
+          <div className="space-y-10 pt-2">{children}</div>
+        </article>
+      </main>
+    </>
   );
 }
 

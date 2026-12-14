@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { COMMUNITY_GUIDELINES_PATH } from "../domain/policy-subview";
+
 type PolicyLink = {
   href: string;
   title: string;
@@ -15,13 +17,19 @@ const POLICY_LINKS: PolicyLink[] = [
   },
   {
     href: "/policies/privacy-policy",
-    title: "개인정보처리방침",
+    title: "개인정보 처리방침",
     description:
       "「OSS」 서비스가 수집·이용·보관하는 개인정보의 처리 기준 및 이용자 권리",
   },
   {
+    href: COMMUNITY_GUIDELINES_PATH,
+    title: "커뮤니티 운영정책",
+    description:
+      "하지 말아야 할 행동, 신고, 이용 제한과 이의 제기 절차",
+  },
+  {
     href: "/policies/marketing-consent",
-    title: "마케팅 정보 수신 동의",
+    title: "마케팅 정보 알림 수신 동의",
     description:
       "광고성 정보 수신 여부, 발송 채널, 동의 철회 방법 등에 관한 선택 동의 안내",
   },
