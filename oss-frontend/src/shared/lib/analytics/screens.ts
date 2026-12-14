@@ -79,6 +79,7 @@ const POLICY_SECTIONS: Record<string, string> = {
   "terms-of-service": "terms",
   "privacy-policy": "privacy",
   "marketing-consent": "marketing",
+  "community-guidelines": "guidelines",
 };
 
 /**
