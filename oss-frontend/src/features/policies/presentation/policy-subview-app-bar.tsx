@@ -9,8 +9,9 @@ import { BackArrowIcon } from "@/shared/ui/icons";
 /**
  * 정책 문서를 앱 서브뷰(OPEN_SUBVIEW)로 열었을 때 위에 붙이는 뒤로 앱바 — 차단한 회원 앱바와 같은 규격.
  *
- * 글쓰기 안내문의 "커뮤니티 운영정책"처럼 웹이 서브뷰로 연 경우에만 그린다(`?view=subview`).
- * 설정 약관 메뉴는 네이티브 닫기 버튼이 있는 약관 웹뷰로 열어 이 표시 없이 열린다.
+ * 주소에 `?view=subview`가 있을 때만 그린다 — 지금은 안드로이드가 글쓰기 안내문의 "커뮤니티 운영정책"을
+ * 서브뷰로 쌓은 경우. iOS는 같은 링크를 닫기 덮개로 열며 표시를 빼서(iOS #580), 설정 약관 메뉴는 처음부터
+ * 표시 없이 열어 이 앱바를 그리지 않는다.
  * 뒤로가기는 closeDetail(앱이면 네이티브 팝, 웹 단독이면 히스토리 되돌리기)이다.
  */
 export function PolicySubviewAppBar({ title }: { title: string }) {
