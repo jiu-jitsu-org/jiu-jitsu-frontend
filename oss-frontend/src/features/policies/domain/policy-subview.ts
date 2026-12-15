@@ -1,6 +1,7 @@
 /**
- * 정책 문서를 앱 서브뷰(OPEN_SUBVIEW)로 열 때 주소에 붙이는 표시(`?view=subview`).
+ * 정책 문서를 OPEN_SUBVIEW로 열 때 주소에 붙이는 표시(`?view=subview`).
  * 이 표시가 있을 때만 뒤로 앱바를 그린다(설정 약관 웹뷰 · 브라우저는 표시 없이 연다).
+ * iOS는 `/policies/` 주소를 닫기 덮개로 열면서 이 표시를 빼므로 앱바가 그려지지 않는다(iOS #580). 지금 표시가 남는 곳은 안드로이드 서브뷰.
  */
 export const POLICY_SUBVIEW_PARAM = "view";
 export const POLICY_SUBVIEW_VALUE = "subview";

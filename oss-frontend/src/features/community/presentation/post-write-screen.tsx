@@ -288,8 +288,10 @@ const TAG_HASH_IDLE_CLASS = "text-textfield-tag-default-placeholder-text";
 const TAG_INPUT_TEXT_CLASS = "text-text-primary";
 
 /**
- * 안내문 "커뮤니티 운영정책" 링크(#176). 앱은 기본 이동을 막고 서브뷰로 위에 쌓는다 — 같은 웹뷰에서
- * 이동하면 쓰던 글이 사라진다. 서브뷰 주소엔 `?view=subview`를 붙여 정책 페이지가 뒤로 앱바를 그린다.
+ * 안내문 "커뮤니티 운영정책" 링크(#176). 앱은 기본 이동을 막고 OPEN_SUBVIEW로 연다 — 같은 웹뷰에서
+ * 이동하면 쓰던 글이 사라진다. 주소엔 `?view=subview`를 붙인다.
+ * - iOS: 같은 출처 `/policies/` 주소는 설정 약관과 같은 닫기 덮개로 열고 `view` 쿼리를 뺀다(앱바 없음, iOS #580)
+ * - 안드로이드: 서브뷰로 위에 쌓고, `?view=subview`라 정책 페이지가 뒤로 앱바를 그린다
  * 브라우저는 링크 기본 동작(새 탭)에 맡긴다.
  */
 function openCommunityGuidelines(event: MouseEvent<HTMLAnchorElement>) {
