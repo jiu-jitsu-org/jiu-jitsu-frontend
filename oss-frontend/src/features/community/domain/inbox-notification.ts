@@ -26,7 +26,13 @@ export type InboxNotificationType =
    * jiu-jitsu-backend#371). 제목 · 본문은 서버 문구 그대로 — 본문에 사유 · 기간 · 이의 제기 방법이 다 들어 있어 잘라 보이지 않는다.
    * 이동할 곳이 없다(actionType 없음) — 누르면 읽음 처리만 한다.
    */
-  | "ACCOUNT_SANCTIONED";
+  | "ACCOUNT_SANCTIONED"
+  /**
+   * 게시물 처리 안내(#721) — 신고 처리나 운영자 처리로 내 글 · 댓글이 숨겨지거나 삭제되면 서버가 알림함에만 남긴다
+   * (푸시 없음, 알림 설정으로 끌 수 없음, jiu-jitsu-backend#390). 제목 · 본문은 서버 문구 그대로 — 본문에 대상 글 앞부분 ·
+   * 사유 · 이의 제기 방법이 들어 있어 잘라 보이지 않는다. 이동할 곳이 없다(actionType 없음) — 누르면 읽음 처리만 한다.
+   */
+  | "CONTENT_PROCESSED";
 
 /**
  * 셀을 탭했을 때 열 대상 — actionType + data를 해석한 결과.
@@ -97,11 +103,14 @@ export function isCompetitionNotification(
 }
 
 /**
- * 계정 안내 알림인지(#721) — 안내 아이콘을 달고 본문을 줄 수 제한 없이 전부 보여 준다.
+ * 운영 안내 알림인지(#721) — 계정 제재 · 게시물 처리 안내. 안내 아이콘을 달고 본문을 줄 수 제한 없이 전부 보여 준다.
  * 약관이 "사유와 기간을 알림함으로 알린다"고 약속한 알림이라 한 줄로 자르면 기간 · 이의 제기 방법이 안 보인다.
  */
 export function isAccountNotice(notification: InboxNotification): boolean {
-  return notification.type === "ACCOUNT_SANCTIONED";
+  return (
+    notification.type === "ACCOUNT_SANCTIONED" ||
+    notification.type === "CONTENT_PROCESSED"
+  );
 }
 
 /** 알림함 노출 기간(일). 푸터 안내 문구에 쓴다. 기간 필터 자체는 서버 몫이다(backend#154). */

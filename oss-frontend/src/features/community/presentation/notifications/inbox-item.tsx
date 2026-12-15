@@ -29,7 +29,7 @@ export function InboxItem({
     notification.type === "COMMENTS_LIKE";
   // 밸런스 게임 결과(#683) — 결과는 서버 문구 그대로(타이틀 · 본문), 아이콘만 스코어보드 판과 같은 먹색 상자.
   const isBalanceResult = notification.type === "BALANCE_RESULT";
-  // 계정 제재 안내(#721) — 서버 문구 그대로, 회색 안내 상자 + (i), 본문 전문(사유 · 기간 · 이의 제기 방법).
+  // 계정 제재 · 게시물 처리 안내(#721) — 서버 문구 그대로, 회색 안내 상자 + (i), 본문 전문(사유 · 기간 · 이의 제기 방법).
   const isAccount = isAccountNotice(notification);
   return (
     <InboxItemShell
@@ -77,7 +77,7 @@ export const INBOX_ICON_TONE = {
   /** 밸런스 게임 결과(#683) — 홈 스코어보드 판(BOARD_PALETTE)과 같은 먹색에 흰 아이콘. */
   balance: "bg-[var(--cool-gray-900)] text-text-on-dark",
   /**
-   * 계정 안내(#721 제재 안내) — 연한 회색 바탕에 먹색 (i). 경고 빨강은 "잘못했다"는 압박이 커 안내 톤과 맞지 않고,
+   * 운영 안내(#721 제재 · 게시물 처리 안내) — 연한 회색 바탕에 먹색 (i). 경고 빨강은 "잘못했다"는 압박이 커 안내 톤과 맞지 않고,
    * 다른 종류(파랑 · 핑크 · 주황 · 먹색)와도 겹치지 않는다. (i)는 선 아이콘이라 채운 아이콘들과 무게를 맞추려 먹색으로 둔다.
    */
   notice: "bg-surface-secondary text-icon-primary",
