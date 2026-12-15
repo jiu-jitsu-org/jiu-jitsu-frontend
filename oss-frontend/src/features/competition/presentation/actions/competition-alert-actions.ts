@@ -1,6 +1,5 @@
 "use server";
 
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import {
   createAnswerCompetitionAlertPromptUseCase,
   createSetCompetitionNoticeUseCase,
@@ -23,8 +22,6 @@ type Failure = { ok: false; reason: CompetitionActionFailureReason };
 async function run<T>(
   task: (accessToken: string) => Promise<T>,
 ): Promise<({ ok: true } & T) | Failure> {
-  // 대회 화면이 꺼진 배포에서는 부르지 않는다.
-  if (!isCompetitionEnabled()) return { ok: false, reason: "failed" };
   const accessToken = await readSessionToken();
   if (accessToken === null) return { ok: false, reason: "unauthenticated" };
   try {

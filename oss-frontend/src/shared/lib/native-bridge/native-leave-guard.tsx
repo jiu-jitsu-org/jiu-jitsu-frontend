@@ -5,6 +5,14 @@ import { useEffect, useRef } from "react";
 import { InboundMessageType, OutboundMessageType } from "./messages";
 import { postToNative, registerWebBridge } from "./native-bridge";
 
+/** 이 문서에 붙어 있는 이탈 가드 수. 하나라도 있으면 BACK_PRESSED는 가드가 처리한다(웹 시트 쪽은 손대지 않는다). */
+let mountedGuardCount = 0;
+
+/** 이 문서에서 이탈 가드가 BACK_PRESSED를 받고 있나 — 웹 시트의 뒤로 처리(useNativeSheetBack)가 겹치지 않게 본다(#714). */
+export function isLeaveGuardMounted(): boolean {
+  return mountedGuardCount > 0;
+}
+
 /**
  * 서브웹뷰 스와이프 백 가드(#263) — 지금 닫히면 안 되는 동안 네이티브 스와이프 백을 웹으로 넘겨받는다.
  *
@@ -32,6 +40,7 @@ export function useNativeLeaveGuard(enabled: boolean, onBack: () => void): void 
   }, [enabled]);
 
   useEffect(() => {
+    mountedGuardCount += 1;
     const unregister = registerWebBridge((message) => {
       if (message.type === InboundMessageType.BACK_PRESSED) {
         onBackRef.current();
@@ -39,6 +48,7 @@ export function useNativeLeaveGuard(enabled: boolean, onBack: () => void): void 
     });
 
     return () => {
+      mountedGuardCount -= 1;
       unregister();
       postToNative({
         type: OutboundMessageType.SET_LEAVE_GUARD,

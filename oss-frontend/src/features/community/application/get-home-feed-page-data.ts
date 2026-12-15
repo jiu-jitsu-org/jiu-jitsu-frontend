@@ -15,7 +15,6 @@ import {
   loadPickableCompetitionOptions,
   type CompetitionPickerOption,
 } from "@/features/competition/application/get-competition-picker-options";
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { readSessionToken } from "@/shared/lib/auth";
 import { readServerNow, toKstDateKey } from "@/shared/lib/time";
 
@@ -30,7 +29,7 @@ export type HomeFeedPageData = {
   /** filter.competitionId의 대회. 없으면 null. */
   competition: FeedCompetition | null;
   /**
-   * '대회' 탭에서 대회별로 골라 볼 목록 — 글쓰기 대회 고르기와 같은 목록. 대회 화면이 꺼졌으면 빈 목록.
+   * '대회' 탭에서 대회별로 골라 볼 목록 — 글쓰기 대회 고르기와 같은 목록.
    * 기다리지 않고 약속(Promise)째 넘긴다 — 홈 첫 화면이 대회 백엔드 응답을 기다리지 않게. 실패해도 빈 목록으로 끝난다.
    */
   competitionOptions: Promise<CompetitionPickerOption[]>;
@@ -46,7 +45,6 @@ export type HomeFeedPageData = {
  *
  * 세 조회를 나란히 한다(순서대로 부르면 첫 화면이 그만큼 늦다). 주소의 대회가 없거나 미공개면 서버가 목록을
  * 404로 돌려주므로(backend#269) 대회 조회 결과로 먼저 가려 전체 피드로 다시 읽는다 — "공개 안 된 대회 번호면 일반 피드".
- * 대회 화면이 꺼진 배포는 대회 조건을 버린다.
  *
  * 탭을 바꾼 뒤 목록은 클라이언트가 BFF(GET /api/community/board)로 읽는다 — 이 쿼리는 첫 화면만.
  */
@@ -59,10 +57,7 @@ export async function getHomeFeedPageData(
 ): Promise<HomeFeedPageData> {
   const categories = await getPostCategoriesOrFallback();
   const requested = parseFeedFilter(
-    {
-      categoryId: raw.categoryId,
-      competitionId: isCompetitionEnabled() ? raw.competitionId : undefined,
-    },
+    { categoryId: raw.categoryId, competitionId: raw.competitionId },
     categories,
   );
 
@@ -76,6 +71,8 @@ export async function getHomeFeedPageData(
   const currentYear = Number(toKstDateKey(readServerNow()).slice(0, 4));
 
   // 대회를 잠깐 못 읽었으면(일시 오류) 말없이 전체로 바꾸지 않고 실패 화면(재시도)을 보인다 — 주소엔 대회 번호가 남아 있다.
+  // 목록이 토큰 만료 · 무효(session-expired)면 그 복구를 남긴다 — 무효 토큰은 공개 조회도 막아 대회도 같은 이유로 못 읽는다.
+  // 실패 화면으로 덮으면 재시도가 같은 쿠키로 같은 실패만 되풀이한다. 복구 뒤 다시 그리면 대회도 다시 읽는다.
   if (competition === "error") {
     return {
       categories,
@@ -83,7 +80,10 @@ export async function getHomeFeedPageData(
       competition: null,
       competitionOptions,
       currentYear,
-      result: { ok: false, reason: "error", status: 0, code: "", error: "" },
+      result:
+        !result.ok && result.reason === "session-expired"
+          ? result
+          : { ok: false, reason: "error", status: 0, code: "", error: "" },
     };
   }
 

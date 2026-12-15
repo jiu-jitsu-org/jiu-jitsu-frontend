@@ -109,18 +109,25 @@ export function formatExactDateTime(iso: string): string {
 }
 
 /**
- * 날짜와 시각 "M월 D일 오전/오후 h시" (KST). 분이 0이 아니면 "h시 m분"까지 쓴다 — 끝나는 때처럼 그 시각 전까지를
- * 말할 때, 시로 내려 적으면 아직 안 된 시각을 된다고 말하게 된다. 0시는 "오전 12시", 12시는 "오후 12시".
+ * 날짜와 24시간 시각 "M월 D일 HH:mm" (KST). 제재 안내처럼 정책 문구가 시각 형식을 정해 둔 곳에서 쓴다(#716).
  * 파싱할 수 없으면 빈 문자열.
  */
-export function formatKstMonthDayHour(iso: string): string {
+export function formatKstMonthDayTime(iso: string): string {
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return "";
 
   const date = kstCalendar(time);
-  const meridiem = date.hours < 12 ? "오전" : "오후";
-  const hour12 = date.hours % 12 === 0 ? 12 : date.hours % 12;
-  const minutes = date.minutes === 0 ? "" : ` ${date.minutes}분`;
+  const hh = String(date.hours).padStart(2, "0");
+  const mm = String(date.minutes).padStart(2, "0");
 
-  return `${date.month}월 ${date.day}일 ${meridiem} ${hour12}시${minutes}`;
+  return `${date.month}월 ${date.day}일 ${hh}:${mm}`;
+}
+
+/** 날짜 "M월 D일" (KST). 파싱할 수 없으면 빈 문자열. */
+export function formatKstDate(iso: string): string {
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return "";
+
+  const date = kstCalendar(time);
+  return `${date.month}월 ${date.day}일`;
 }

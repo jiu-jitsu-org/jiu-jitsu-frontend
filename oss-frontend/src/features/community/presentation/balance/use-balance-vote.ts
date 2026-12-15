@@ -241,7 +241,7 @@ export function useBalanceVote({
               // 정지된 계정(403 U0017)도 다시 해도 막히니 언제까지 막혔는지 알린다.
               const suspension = readAccountSuspension(details);
               if (suspension) {
-                showAccountSuspended(toast, suspension, "vote");
+                showAccountSuspended(toast, suspension);
                 return;
               }
               const message = rejectionMessageOf(

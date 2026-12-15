@@ -20,7 +20,7 @@ export function createPostFingerprint(input: CreatePostInput): string {
     input.body,
     input.imageFileIdList,
     input.tags,
-    input.competitionId ?? null,
+    input.competitionId,
   ]);
 }
 

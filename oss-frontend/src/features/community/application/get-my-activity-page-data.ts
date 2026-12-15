@@ -10,7 +10,7 @@ import {
 } from "@/features/community/domain/post-summary";
 import { createGetMyProfileUseCase } from "@/features/profile/application/profile-use-case-factory";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
 /** 화면 상단 프로필 행에 필요한 값만 추린다(이메일 등은 화면에 넘기지 않는다). */
 export type MyActivityProfile = {
@@ -28,7 +28,7 @@ export type MyActivityPageDataResult<L = PostList> =
   | { ok: true; data: MyActivityPageData<L> }
   // 비로그인 — 로그인 전용 API를 부르지 않고 안내만 그린다.
   | { ok: false; reason: "guest" }
-  // 만료 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 SSR을 재실행한다.
+  // 만료 · 무효 토큰 — 서버는 갱신 불가하니 클라이언트가 네이티브 갱신 후 SSR을 재실행한다.
   | { ok: false; reason: "session-expired" }
   | { ok: false; reason: "error"; status: number; code: string; error: string };
 
@@ -40,7 +40,7 @@ export type MyActivityPageDataResult<L = PostList> =
  * 탭 전환은 URL(search param)을 바꿔 이 쿼리를 다시 실행하므로 다른 탭 목록은 미리 읽지 않는다.
  *
  * 둘 다 로그인 전용이라 토큰이 없으면 호출 자체를 하지 않는다(401 확정 왕복 방지).
- * 만료 토큰(A0003) 처리는 메인 피드(get-board-list-page-data)와 같다.
+ * 만료 · 무효 토큰(A0003 · A0006) 처리는 메인 피드(get-board-list-page-data)와 같다.
  */
 export async function getMyActivityPageData(
   kind: MyPostListKind,
@@ -96,7 +96,7 @@ async function loadMyActivityPageData<L>(
   } catch (error) {
     const apiError = toApiError(error);
 
-    if (apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    if (isRefreshableAuthCode(apiError.code)) {
       return { ok: false, reason: "session-expired" };
     }
 

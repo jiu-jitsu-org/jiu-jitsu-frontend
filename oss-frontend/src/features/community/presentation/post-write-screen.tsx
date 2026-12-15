@@ -5,6 +5,7 @@ import {
   type AnimationEvent,
   type ClipboardEvent,
   type KeyboardEvent,
+  type MouseEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -16,20 +17,29 @@ import { flushSync } from "react-dom";
 import {
   contentIdOf,
   currentScreenFrom,
+  entryPath,
   setNextScreenFrom,
   track,
   type ScreenFrom,
 } from "@/shared/lib/analytics";
 import { cn } from "@/shared/lib/cn";
 import { IMAGE_OUTLINE_CLASS } from "@/features/community/presentation/image-outline";
-import { ApiErrorCode } from "@/shared/lib/http/api-error";
+import {
+  ApiErrorCode,
+  isLoginRequiredFailure,
+} from "@/shared/lib/http/api-error";
 import { useViewportRect } from "@/features/community/presentation/use-viewport-rect";
 import {
   closeNativeSubview,
   isNativeBridgeAvailable,
   notifyContentCreated,
+  openNativeSubview,
   useNativeLeaveGuard,
 } from "@/shared/lib/native-bridge";
+import {
+  COMMUNITY_GUIDELINES_PATH,
+  policySubviewPath,
+} from "@/features/policies/domain/policy-subview";
 import { useAuth } from "@/features/auth/presentation/auth-provider";
 import { enqueuePendingToast, useToast } from "@/shared/ui";
 import { Chip } from "@/shared/ui/chip";
@@ -268,7 +278,7 @@ const COUNTER_TEXT_CLASS = QUIET_TEXT_CLASS;
 const COUNTER_LIMIT_CLASS = "text-textfield-display-counter-text-limit";
 /** 안내문 색(post-editor/guide-text). */
 const NOTICE_TEXT_CLASS = "text-post-editor-guide-text";
-/** 커뮤니티 제한 안내 앞 아이콘 한 변(px) — 글자(12)와 같은 높이. */
+/** 커뮤니티 운영정책 안내 앞 아이콘 한 변(px) — 글자(12)와 같은 높이. */
 const NOTICE_ICON_SIZE = 12;
 /** 태그 입력줄 색(textfield_tag/filled/tag-text · focused/hash-text · default/placeholder-text). */
 const TAG_TEXT_CLASS = "text-textfield-tag-filled-tag-text";
@@ -276,6 +286,19 @@ const TAG_HASH_FOCUSED_CLASS =
   "group-focus-within:text-textfield-tag-focused-hash-text";
 const TAG_HASH_IDLE_CLASS = "text-textfield-tag-default-placeholder-text";
 const TAG_INPUT_TEXT_CLASS = "text-text-primary";
+
+/**
+ * 안내문 "커뮤니티 운영정책" 링크(#176). 앱은 기본 이동을 막고 서브뷰로 위에 쌓는다 — 같은 웹뷰에서
+ * 이동하면 쓰던 글이 사라진다. 서브뷰 주소엔 `?view=subview`를 붙여 정책 페이지가 뒤로 앱바를 그린다.
+ * 브라우저는 링크 기본 동작(새 탭)에 맡긴다.
+ */
+function openCommunityGuidelines(event: MouseEvent<HTMLAnchorElement>) {
+  if (!isNativeBridgeAvailable()) return;
+  event.preventDefault();
+  // 들어온 길(GA, `?from=`)은 다른 서브뷰 열기와 같이 entryPath로 싣는다.
+  const path = entryPath(policySubviewPath(COMMUNITY_GUIDELINES_PATH));
+  openNativeSubview(`${window.location.origin}${path}`);
+}
 
 /**
  * 게시글 작성 화면 (클라이언트 화면 컴포넌트).
@@ -1351,13 +1374,17 @@ export function PostWriteScreen({
       setSubmitting(false);
       console.error("[post-write] 게시글 저장 실패:", error);
       // 인증 만료(401)면 로그인 유도(브라우저는 앱 안내 창), 그 외(생성/수정 실패)는 재시도 안내.
-      if (error instanceof WriteRequestError && error.status === 401) {
+      // 무효 토큰(A0006)은 갱신을 이미 맡겼다가 안 된 것이라 앱이 세션 만료로 정리한다 — 재시도 안내로 둔다.
+      if (
+        error instanceof WriteRequestError &&
+        isLoginRequiredFailure(error.status, error.code)
+      ) {
         promptLogin({ reason: "write" });
         return;
       }
       // 정지된 계정(403 U0017)은 다시 해도 막힌다 — 재시도 안내 대신 언제까지 막혔는지 알린다. 쓴 내용은 그대로 둔다.
       if (error instanceof WriteRequestError && error.suspension) {
-        showAccountSuspended(toast, error.suspension, "write");
+        showAccountSuspended(toast, error.suspension);
         return;
       }
       // 작성 화면을 서버 TEMP 정리 주기보다 오래 켜 둬 첨부 id가 지워졌으면(C0000) 썸네일을 ↻로 되돌려
@@ -1405,6 +1432,7 @@ export function PostWriteScreen({
         });
         return;
       }
+      // 요청 횟수 초과(429 R0020)도 여기로 온다 — 문구가 이미 "잠시 후 다시 시도해 주세요"라 따로 가르지 않는다.
       toast.show(isEdit ? SUBMIT_TOAST.editFailed : SUBMIT_TOAST.createFailed, {
         tone: "error",
         error:
@@ -1726,9 +1754,8 @@ export function PostWriteScreen({
         </div>
 
         {/* 안내문: 디자인 Label S(12 · Auto) · Cool gray/200, 상단 여백 24. 코드 타이포 스케일의 Label S는 10이라
-            (globals.css) 12 렌더가 같은 Label M(12/16/500)을 쓴다. "커뮤니티 제한 사항"은 밑줄(디자인) —
-            연결 문서 확정 시 링크로 교체.
-            FIXME: 커뮤니티 이용 제한 정책 페이지가 /policies에 아직 없다 — 페이지 생기면 <a href>로 연결. */}
+            (globals.css) 12 렌더가 같은 Label M(12/16/500)을 쓴다. "커뮤니티 운영정책"은 밑줄(디자인) 링크(#176) —
+            쓰던 글을 두고 연다: 앱은 서브뷰로 위에 쌓고(뒤로 앱바, 이 화면은 그대로), 브라우저는 새 탭. */}
         {/* 앞에 작은 안내(i) 아이콘(#397), 글자·아이콘 모두 한 단계 옅게(QUIET). */}
         <p
           className={cn(
@@ -1738,8 +1765,17 @@ export function PostWriteScreen({
         >
           <InfoIcon size={NOTICE_ICON_SIZE} className="shrink-0" />
           <span>
-            <span className="underline">커뮤니티 제한 사항</span>을 어기면
-            삭제될 수 있어요.
+            <a
+              href={COMMUNITY_GUIDELINES_PATH}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-ga="community_guidelines"
+              onClick={openCommunityGuidelines}
+              className="underline"
+            >
+              커뮤니티 운영정책
+            </a>
+            을 어기면 삭제될 수 있어요.
           </span>
         </p>
       </main>

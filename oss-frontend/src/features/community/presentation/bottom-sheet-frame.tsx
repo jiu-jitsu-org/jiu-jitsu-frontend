@@ -3,7 +3,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
-import { useNativeSheetOpen } from "@/shared/lib/native-bridge";
+import {
+  useNativeSheetBack,
+  useNativeSheetOpen,
+} from "@/shared/lib/native-bridge";
 import { useDialogFocus } from "@/shared/ui/use-dialog-focus";
 import { useViewportRect } from "@/features/community/presentation/use-viewport-rect";
 
@@ -43,6 +46,8 @@ export function BottomSheetFrame({
   // 내려가는 동안까지(mounted) 앱 탭 바를 숨겨 둔다 — 시트가 화면 맨 아래까지 내려와 탭 바 자리에 색 면이 안 생긴다.
   // 딤은 닫기 시작할 때(open false) 바로 알린다 — 앱 머리줄의 딤이 아래 웹 딤과 함께 걷힌다.
   useNativeSheetOpen(open || mounted, open);
+  // 안드로이드 앱 첫 화면의 시스템 뒤로(BACK_PRESSED)는 맨 위 시트 하나만 닫는다 — X · 딤 탭과 같은 닫기(#714).
+  useNativeSheetBack(open, onDismiss);
   // 키보드 위 '실제 보이는 영역'에 시트를 맞춘다(visualViewport). 이 WKWebView에선 키보드가 떠도 fixed inset-0가
   // 안 줄어, 바닥에 붙은 시트가 키보드 뒤로 깔린다 — 검색으로 목록이 짧아지면 시트 전체가 키보드에 가려졌다(#467).
   // 글쓰기 셸(post-write-screen)과 같은 기준이다. 키보드가 떠 있고 확대하지 않았을 때만 쓴다 — 브라우저에서 핀치 확대하면

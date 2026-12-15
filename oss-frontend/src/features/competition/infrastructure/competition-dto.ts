@@ -76,6 +76,8 @@ export type CompetitionDetailDto = CompetitionListItemDto & {
   noticeUrl: string | null;
   fees: CompetitionFeeDto[] | null;
   feeNote: string | null;
+  /** 일정 안내 한 줄(backend#364). 예: "계체 09:00부터 · 키즈부 먼저". 없으면 null, 이 값을 모르는 서버면 오지 않는다. */
+  scheduleNote?: string | null;
   lastVerifiedDate: string | null;
   noticeEnabled: boolean | null;
   // 상태 링크 · 접수 사이트 · 도장 신청(backend#227). 서버가 승인했고 보이는 기간 안인 링크만 온다.
@@ -232,6 +234,8 @@ export function toCompetition(dto: CompetitionListItemDto): Competition {
 }
 
 export function toCompetitionDetail(dto: CompetitionDetailDto): Competition {
+  const scheduleNote =
+    typeof dto.scheduleNote === "string" ? dto.scheduleNote.trim() : "";
   const entrySite =
     typeof dto.registrationSite === "string"
       ? toEntrySite(dto.registrationSite)
@@ -256,6 +260,7 @@ export function toCompetitionDetail(dto: CompetitionDetailDto): Competition {
       }),
     ),
     ...(dto.feeNote ? { feeNote: dto.feeNote } : {}),
+    ...(scheduleNote ? { scheduleNote } : {}),
     ...(dto.lastVerifiedDate ? { verifiedOn: dto.lastVerifiedDate } : {}),
     noticeEnabled: dto.noticeEnabled ?? false,
   };

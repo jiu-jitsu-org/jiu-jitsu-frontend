@@ -465,14 +465,31 @@ export function FeedCardBody({
     );
   }
 
+  // 카드는 끝 공백 · 빈 줄을 그리지 않는다(#677) — whitespace-pre-wrap이라 보이는 글이 3줄이어도
+  // 끝 빈 줄이 4번째 줄로 재져 펼칠 것 없는 '더보기'가 붙었다. 상세 본문은 그대로 둔다.
+  const shownBody = body.trimEnd();
+
   // 클램프된 상태에서 실제 높이가 보이는 높이를 넘으면 "더보기"를 노출한다.
+  // 폭이 바뀔 때마다(첫 표시 · 회전 · 넓은 화면) 다시 잰다(#677) — 한 번만 재면, 앱이 화면에 붙이기 전
+  // 미리 불러 둔 웹뷰(폭 0 · 임시 폭)에서 잰 '넘침'이 그대로 남았다. 폭이 0이면 판정을 미룬다(붙으면 다시 불림).
   // 펼친 뒤에는 재측정하지 않는다(early return) — 깜빡임/불필요 측정 방지.
   useEffect(() => {
     if (expanded) return;
     const el = bodyRef.current;
-    if (!el) return;
-    setOverflowing(el.scrollHeight > el.clientHeight + 1);
-  }, [body, expanded]);
+    // 본문 줄이 없으면(내용 없는 글로 수정됨) 남아 있던 '더보기'도 내린다.
+    if (!el) {
+      setOverflowing(false);
+      return;
+    }
+    const measure = () => {
+      if (el.clientWidth === 0) return;
+      setOverflowing(el.scrollHeight > el.clientHeight + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shownBody, expanded]);
 
   // 제목은 목록에서 글마다 하나뿐인 제목줄이라 h2로 둔다(모양은 그대로). 누를 수 있으면 h2 안에 버튼을 둔다.
   const titleTextClass =
@@ -524,7 +541,7 @@ export function FeedCardBody({
       </div>
       {/* 본문: Regular 15/22, 메타행 아래 8 — 글 상세 본문과 같은 크기(16은 크게 읽혀 12/02 둘 다 15로). 위계는 제목의 굵기가 맡는다.
           색은 제목 다음 칸(text-secondary-strong). 내용 없는 글(#589)은 줄째 빼 빈 자리가 남지 않게 한다. */}
-      {body.trim() ? (
+      {shownBody.trim() ? (
         <p
           ref={bodyRef}
           className={cn(
@@ -532,7 +549,7 @@ export function FeedCardBody({
             !expanded && "line-clamp-3",
           )}
         >
-          <HighlightedText text={body} words={highlightWords} />
+          <HighlightedText text={shownBody} words={highlightWords} />
         </p>
       ) : null}
       {!expanded && overflowing ? (

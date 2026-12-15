@@ -10,7 +10,7 @@ import {
 import { requestCommentRefresh } from "@/features/community/presentation/comment-refresh";
 import { track } from "@/shared/lib/analytics";
 import { cn } from "@/shared/lib/cn";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import {
   MenuBox,
   MenuItem,
@@ -126,7 +126,7 @@ export function CommentMenu({
     }).catch(() => null);
 
     if (!response?.ok) {
-      if (response?.status === 401) {
+      if (await isLoginRequiredResponse(response)) {
         requestNativeLogin("session_expired");
       }
       toast.show("댓글을 삭제하지 못했어요", {
@@ -164,7 +164,7 @@ export function CommentMenu({
     }
 
     if (!response.ok) {
-      if (response.status === 401) {
+      if (await isLoginRequiredResponse(response)) {
         requestNativeLogin("session_expired");
         toast.show("댓글을 복구하지 못했어요", {
           tone: "error",

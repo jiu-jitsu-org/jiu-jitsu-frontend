@@ -51,6 +51,8 @@ const KNOWN_TYPES: readonly InboxNotificationType[] = [
   "COMPETITION_EARLY_BIRD_DEADLINE",
   "COMPETITION_REGISTRATION_DEADLINE",
   "BALANCE_RESULT",
+  "ACCOUNT_SANCTIONED",
+  "CONTENT_PROCESSED",
 ];
 
 export class ExternalInboxNotificationRepository implements InboxNotificationRepository {

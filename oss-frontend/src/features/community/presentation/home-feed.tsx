@@ -552,7 +552,7 @@ function CompetitionFeedPicker({
   onClear: () => void;
 }) {
   const options = use(optionsPromise);
-  // 고를 대회가 하나도 없으면(대회 화면이 꺼진 배포 · 목록 읽기 실패) 칸을 두지 않는다.
+  // 고를 대회가 하나도 없으면(목록 읽기 실패 등) 칸을 두지 않는다.
   if (!competition && options.length === 0) return null;
   // 고른 대회가 목록 밖(오래 지난 대회 · 검색으로 찾은 대회)이어도 칸에 이름이 보이게 맨 위에 둔다.
   const shown =

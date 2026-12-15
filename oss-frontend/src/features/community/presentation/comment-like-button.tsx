@@ -8,7 +8,7 @@ import {
   showAccountSuspended,
 } from "@/features/community/presentation/account-suspension-notice";
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import {
   COMMENT_REACTION_BUTTON,
   COMMENT_REACTION_ICON,
@@ -104,7 +104,7 @@ export function CommentLikeButton({
         );
 
         if (!response.ok) {
-          if (response.status === 401) {
+          if (await isLoginRequiredResponse(response)) {
             loginRequested = true;
             requestNativeLogin("like");
           }
@@ -145,7 +145,7 @@ export function CommentLikeButton({
       setLiked(serverLiked);
       setCount(serverCount);
       if (suspension) {
-        showAccountSuspended(toast, suspension, "like");
+        showAccountSuspended(toast, suspension);
       } else if (!loginRequested) {
         toast.show("좋아요를 반영하지 못했어요", { tone: "error" });
       }

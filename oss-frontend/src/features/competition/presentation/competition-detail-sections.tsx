@@ -76,16 +76,28 @@ export function CompetitionInfoSection({
   const divisions = divisionLabels(competition).join(" · ");
   const rows: { label: string; value: ReactNode }[] = [];
   if (isDateKey(competition.date)) {
+    const dateLabel = competition.endDate
+      ? dateRangeLabel(
+          competition.date,
+          competition.endDate,
+          currentYear,
+          competition.startTime,
+        )
+      : `${longDateLabel(competition.date, currentYear)}${competition.startTime ? ` ${competition.startTime}~` : ""}`;
     rows.push({
       label: "일시",
-      value: competition.endDate
-        ? dateRangeLabel(
-            competition.date,
-            competition.endDate,
-            currentYear,
-            competition.startTime,
-          )
-        : `${longDateLabel(competition.date, currentYear)}${competition.startTime ? ` ${competition.startTime}~` : ""}`,
+      // 일정 안내(#711)는 날짜 아래 둘째 줄 — 작고 흐리게, 길면 줄바꿈한다. 읽어 주는 글은 쉼표로 날짜에 이어 읽는다.
+      value: competition.scheduleNote ? (
+        <>
+          {dateLabel}
+          <span className="sr-only">, </span>
+          <span className="mt-0.5 block text-[13px] leading-[18px] font-normal text-text-secondary">
+            {competition.scheduleNote}
+          </span>
+        </>
+      ) : (
+        dateLabel
+      ),
     });
   }
   if (place) rows.push({ label: "장소", value: place });

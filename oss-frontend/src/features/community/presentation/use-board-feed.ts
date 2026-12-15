@@ -20,8 +20,11 @@ import { bffFetch } from "@/shared/lib/http/bff-fetch";
  *
  * - 동시/중복 로드는 진행 플래그(loadingRef)로 막는다.
  * - 페이지 사이에 새 글이 끼어들면 page 기준 오프셋이 겹칠 수 있어 id로 중복 제거한다(키 충돌 방지).
- * - 카드를 걷어 내면(숨기기 · 신고 · 삭제 · 차단) 서버 목록도 그만큼 당겨져, 다음 페이지가 경계의 글을 건너뛴다.
- *   걷어 낸 뒤 첫 loadMore는 당겨진 만큼 앞 페이지까지 다시 받아 메운다(#522).
+ * - 게시글 목록(`GET /api/community/board` — 피드 · 카테고리 · 대회 글 · 검색)은 다음 페이지를 커서(서버가 마지막으로 준
+ *   글 id)로 받는다(#723, backend#324). 페이지 번호로 받으면 그 사이 지워지거나(남이 지움 · 운영에서 뺌 · 내가 걷어 냄)
+ *   빠진 글만큼 서버 목록이 당겨져 경계의 글을 건너뛴다. 커서는 그 글 다음부터라 당겨져도 흔들리지 않는다.
+ * - 커서가 없는 목록(내 활동 — 쓴 글 · 저장)은 페이지 번호로 받는다. 카드를 걷어 내면(숨기기 · 신고 · 삭제 · 차단)
+ *   서버 목록도 그만큼 당겨지므로, 걷어 낸 뒤 첫 loadMore는 당겨진 만큼 앞 페이지까지 다시 받아 메운다(#522).
  * - 실패하면 status="error"로 두고 loadMore 재호출(재시도)로 같은 페이지를 다시 시도한다.
  * - 받은 페이지가 비었으면 끝으로 본다 — 서버가 빈 페이지를 "끝 아님"으로 줘도 같은 자리에서 계속 부르지 않게.
  *
@@ -32,6 +35,14 @@ type FeedStatus = "idle" | "loading" | "error";
 
 /** 메인 피드 목록 BFF 경로(쿼리스트링 포함). page/size는 feedPageUrl이 덧붙인다. */
 export const FEED_LIST_URL = "/api/community/board?boardListType=FEED";
+
+/** 커서로 이어 받는 목록의 BFF 경로 머리 — 게시글 목록(`GET /board`)만 커서가 있다(`/board/mine` 등은 없음). */
+const CURSOR_LIST_PREFIX = "/api/community/board?";
+
+/** 이 목록을 커서(마지막 글 id)로 이어 받는지(#723). */
+function usesCursor(listUrl: string): boolean {
+  return listUrl.startsWith(CURSOR_LIST_PREFIX);
+}
 
 export function useBoardFeed(
   initial: {
@@ -58,7 +69,14 @@ export function useBoardFeed(
   const pageRef = useRef(initial.page);
   // reloadLoaded가 늦게 온 응답을 버리는 기준 — 마지막 다시 읽기 순번.
   const reloadSeqRef = useRef(0);
+  // 커서 목록에서 다음에 이어 받을 자리 — 서버가 마지막으로 준 글 id(#723). 화면 카드가 아니라 서버 응답 기준이라
+  // 걷어 내거나 되돌린 카드에 흔들리지 않는다. 목록 경로가 바뀌면 목록이 새로 붙으므로(key) 처음 값으로 충분하다.
+  const cursorRef = useRef<number | null>(initial.items.at(-1)?.id ?? null);
+  // 같은 값의 렌더 사본 — 떠날 때 기록(saveSnapshot)은 렌더된 items와 짝이 맞아야 한다. ref는 응답 즉시 바뀌어, 다시
+  // 그려지기 전에 글을 열면 옛 목록에 새 커서가 붙어 돌아온 뒤 그 사이 글을 건너뛴다.
+  const [cursorId, setCursorId] = useState(cursorRef.current);
   // 마지막으로 페이지 경계를 맞춘 뒤 걷어 낸 글 — 서버 목록이 이만큼 당겨져 있다(#522). 되돌리면 뺀다.
+  // 페이지 번호 목록(내 활동)에서만 쓴다. 커서 목록은 당겨져도 커서 다음부터라 메울 게 없다.
   const shiftedIdsRef = useRef(new Set<number>());
   // 통째로 다시 읽기(reloadLoaded)가 실패해 아직 서버와 못 맞춘 상태 — 다시 보이거나 연결이 돌아오면 다시 읽는다.
   const reloadPendingRef = useRef(false);
@@ -76,6 +94,51 @@ export function useBoardFeed(
     loadingRef.current = true;
     setStatus("loading");
     const nextPage = page + 1;
+
+    if (usesCursor(listUrl)) {
+      try {
+        // page도 같이 보낸다 — 서버는 커서가 있으면 page를 무시하지만, page 0일 때만 조회 · 검색어 기록을 남겨
+        // 0으로 보내면 이어 받기마다 첫 조회로 세진다. 커서가 없으면(빈 첫 목록) 페이지 번호로 받는다.
+        // 받는 사이 다시 읽기(reloadLoaded)가 목록을 통째로 바꿔 커서가 옮겨졌으면 새 커서로 다시 받는다 — 옛 커서
+        // 다음 글을 붙이면 새 목록 끝과 옛 커서 사이 글을 건너뛴다. 버리기만 하면 항목 수가 그대로일 때 바닥 감지가
+        // 다시 걸리지 않아 멈춘다.
+        let from: number | null;
+        let list: PostList | null;
+        do {
+          from = cursorRef.current;
+          list = await fetchFeedPage(listUrl, nextPage, {
+            cursorId: from ?? undefined,
+          });
+        } while (cursorRef.current !== from);
+        if (!list) throw new Error("board list request failed");
+
+        // 걷어 낸 글은 다시 붙이지 않는다 — 받는 사이 걷어 낸 글은 서버가 아직 빼기 전일 수 있다.
+        const removed = removedRef.current;
+        setItems((prev) =>
+          mergeUnique(
+            prev,
+            list.items.filter((post) => !removed.has(post.id)),
+          ),
+        );
+        const last = list.items.at(-1);
+        if (last) {
+          cursorRef.current = last.id;
+          setCursorId(last.id);
+        }
+        // 커서 응답의 page는 늘 0이라 쓰지 않고 이어 받은 순번으로 센다.
+        pageRef.current = nextPage;
+        setPage(nextPage);
+        setIsLast(list.isLast || list.items.length === 0);
+        setStatus("idle");
+        track("list_load_more", { page: nextPage + 1 });
+      } catch {
+        setStatus("error");
+      } finally {
+        loadingRef.current = false;
+      }
+      return;
+    }
+
     // 걷어 낸 k개만큼 서버 목록이 당겨져, 건너뛸 글은 서버 기준 (nextPage·size − k)번째부터다 — 그 페이지부터
     // 다시 받아 중복 제거로 붙인다. 걷어 낸 게 없으면 다음 페이지 하나만(지금과 같다).
     const shifted = [...shiftedIdsRef.current];
@@ -219,10 +282,7 @@ export function useBoardFeed(
    * 실패한 페이지는 옛 값으로 남긴다(다음 복귀 재조회나 새로고침이 맞춘다).
    */
   const refreshLoaded = useCallback(async () => {
-    const pages = Array.from({ length: page + 1 }, (_, index) => index);
-    const lists = await Promise.all(
-      pages.map((index) => fetchFeedPage(listUrl, index)),
-    );
+    const lists = await fetchLoaded(listUrl, page);
     const fresh = new Map(
       lists.flatMap((list) => list?.items ?? []).map((post) => [post.id, post]),
     );
@@ -248,10 +308,7 @@ export function useBoardFeed(
 
     for (;;) {
       const lastPage = pageRef.current;
-      const pages = Array.from({ length: lastPage + 1 }, (_, index) => index);
-      const lists = await Promise.all(
-        pages.map((index) => fetchFeedPage(listUrl, index)),
-      );
+      const lists = await fetchLoaded(listUrl, lastPage);
       if (seq !== reloadSeqRef.current) return;
       if (pageRef.current !== lastPage) continue;
       if (lists.some((list) => list === null)) {
@@ -268,6 +325,9 @@ export function useBoardFeed(
         ),
       );
       setIsLast(loaded[loaded.length - 1].isLast);
+      // 커서도 다시 읽은 목록의 끝으로 — 이어 받기가 바뀐 목록 기준으로 이어진다.
+      cursorRef.current = loaded[loaded.length - 1].items.at(-1)?.id ?? null;
+      setCursorId(cursorRef.current);
       // 서버 기준으로 통째로 바꿨으니 페이지 경계 · 전체 개수도 맞춰졌다.
       shiftedIdsRef.current.clear();
       setBaseTotal((prev) =>
@@ -304,13 +364,14 @@ export function useBoardFeed(
         items,
         page,
         isLast,
+        cursorId,
         baseTotal,
         removedIds: [...removedIds],
         position,
         savedAt: Date.now(),
       });
     },
-    [baseTotal, isLast, items, listUrl, page, removedIds],
+    [baseTotal, cursorId, isLast, items, listUrl, page, removedIds],
   );
 
   /** 남겨 둔 목록으로 되돌린다 — 뒤로 와 첫 페이지만 다시 그려졌을 때. */
@@ -319,6 +380,12 @@ export function useBoardFeed(
     pageRef.current = snapshot.page;
     setPage(snapshot.page);
     setIsLast(snapshot.isLast);
+    // 커서 칸이 없는 옛 기록(#723 배포 전)은 남긴 목록의 끝 글로 잇는다.
+    cursorRef.current =
+      snapshot.cursorId !== undefined
+        ? snapshot.cursorId
+        : (snapshot.items.at(-1)?.id ?? null);
+    setCursorId(cursorRef.current);
     // 검색 결과 수도 떠날 때 값으로 — 첫 페이지 값으로 돌아가면 보이는 카드와 수가 어긋난다.
     setBaseTotal(snapshot.baseTotal);
     setRemovedIds(new Set(snapshot.removedIds));
@@ -334,10 +401,20 @@ export function useBoardFeed(
       items,
       page,
       isLast,
+      cursorId,
       baseTotal,
       removedIds: [...removedIds],
     });
-  }, [baseTotal, isLast, items, listUrl, page, removedIds, restoredEntryId]);
+  }, [
+    baseTotal,
+    cursorId,
+    isLast,
+    items,
+    listUrl,
+    page,
+    removedIds,
+    restoredEntryId,
+  ]);
 
   return {
     items,
@@ -368,6 +445,8 @@ export type FeedSnapshot = {
   items: PostSummary[];
   page: number;
   isLast: boolean;
+  /** 커서 목록이 이어 받을 자리(#723). 이 칸이 생기기 전 기록에는 없다. */
+  cursorId?: number | null;
   baseTotal: number | null;
   removedIds: number[];
   position: FeedScrollPosition;
@@ -416,7 +495,10 @@ function saveFeedSnapshot(snapshot: Omit<FeedSnapshot, "entryId">): void {
 function updateFeedSnapshot(
   entryId: string,
   listUrl: string,
-  list: Pick<FeedSnapshot, "items" | "page" | "isLast" | "baseTotal" | "removedIds">,
+  list: Pick<
+    FeedSnapshot,
+    "items" | "page" | "isLast" | "cursorId" | "baseTotal" | "removedIds"
+  >,
 ): void {
   try {
     const raw = sessionStorage.getItem(FEED_SNAPSHOT_KEY);
@@ -474,20 +556,29 @@ function cameBackTo(snapshot: FeedSnapshot): boolean {
   return !(navigation?.type === "reload" && performance.timeOrigin > snapshot.savedAt);
 }
 
+/** 페이지 조건 밖의 선택 — 커서(이전 응답의 마지막 글 id, #723) · 한 번에 받을 개수(기본 FEED_PAGE_SIZE). */
+type FeedPageOptions = { cursorId?: number; size?: number };
+
 /** 목록 BFF 경로에 페이지 조건을 붙인다(page는 0부터). listUrl에 쿼리스트링이 없어도 동작한다. */
-export function feedPageUrl(listUrl: string, page: number): string {
+export function feedPageUrl(
+  listUrl: string,
+  page: number,
+  { cursorId, size = FEED_PAGE_SIZE }: FeedPageOptions = {},
+): string {
   const separator = listUrl.includes("?") ? "&" : "?";
-  return `${listUrl}${separator}page=${page}&size=${FEED_PAGE_SIZE}`;
+  const cursor = cursorId === undefined ? "" : `&cursorId=${cursorId}`;
+  return `${listUrl}${separator}page=${page}&size=${size}${cursor}`;
 }
 
 /** 한 페이지를 읽는다. 실패하면 null — 호출부가 옛 값을 유지한다. 홈 카테고리 탭(#590)이 첫 페이지를 읽을 때도 쓴다. */
 export async function fetchFeedPage(
   listUrl: string,
   page: number,
+  options?: FeedPageOptions,
 ): Promise<PostList | null> {
   try {
     // 멈춘 연결에서 불러오는 중이 끝나지 않게 15초가 넘으면 실패로 본다.
-    const response = await bffFetch(feedPageUrl(listUrl, page), {
+    const response = await bffFetch(feedPageUrl(listUrl, page, options), {
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) return null;
@@ -499,6 +590,26 @@ export async function fetchFeedPage(
   } catch {
     return null;
   }
+}
+
+/**
+ * 지금까지 불러온 범위(0..lastPage)를 다시 읽는다. 하나라도 실패하면 그 자리가 null이다.
+ * 커서 목록은 맨 위부터 불러온 만큼을 요청 하나로 받는다(#723) — 페이지 번호로 나눠 받으면 그 사이 빠진 글만큼 경계가
+ * 당겨져 글을 건너뛰고, 커서로 이어 받으면 요청이 하나씩 차례로 늘어난다. 페이지 번호 목록은 페이지마다 받는다.
+ */
+async function fetchLoaded(
+  listUrl: string,
+  lastPage: number,
+): Promise<(PostList | null)[]> {
+  if (usesCursor(listUrl)) {
+    return [
+      await fetchFeedPage(listUrl, 0, {
+        size: (lastPage + 1) * FEED_PAGE_SIZE,
+      }),
+    ];
+  }
+  const pages = Array.from({ length: lastPage + 1 }, (_, index) => index);
+  return Promise.all(pages.map((index) => fetchFeedPage(listUrl, index)));
 }
 
 /** 이미 있는 id는 건너뛰고 새 항목만 이어 붙인다(페이지 경계 중복 방지). */

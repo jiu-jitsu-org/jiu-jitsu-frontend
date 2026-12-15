@@ -1,6 +1,5 @@
 "use server";
 
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import { recordCompetitionView } from "@/features/competition/application/get-competition-detail-page-data";
 import { isCompetitionId } from "@/features/competition/domain/competition";
 
@@ -12,6 +11,6 @@ import { isCompetitionId } from "@/features/competition/domain/competition";
 export async function recordCompetitionViewAction(
   competitionId: number,
 ): Promise<number | null> {
-  if (!isCompetitionEnabled() || !isCompetitionId(competitionId)) return null;
+  if (!isCompetitionId(competitionId)) return null;
   return recordCompetitionView(competitionId);
 }

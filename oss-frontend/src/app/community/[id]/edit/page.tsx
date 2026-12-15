@@ -17,7 +17,7 @@ import {
   POST_EDIT_FROM_DETAIL,
 } from "@/features/community/presentation/post-edit-return";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { ApiErrorCode, isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 import { NativePageReady } from "@/shared/lib/native-bridge";
 import { readServerNow, toKstDateKey } from "@/shared/lib/time";
 
@@ -79,8 +79,8 @@ export default async function CommunityPostEditPage({
     // redirect()는 Next 내부 예외로 동작하므로 삼키지 않고 다시 던진다.
     unstable_rethrow(error);
     const apiError = toApiError(error);
-    // 만료 토큰 → 클라이언트가 네이티브 갱신 후 이 화면을 재실행(router.refresh)해 인증 상태로 복구.
-    if (apiError.code === ApiErrorCode.EXPIRED_TOKEN) {
+    // 만료 · 무효 토큰 → 클라이언트가 네이티브 갱신 후 이 화면을 재실행(router.refresh)해 인증 상태로 복구.
+    if (isRefreshableAuthCode(apiError.code)) {
       return <SessionExpiredRecovery loading={<WriteSkeleton mode="edit" showBack />} />;
     }
     // 삭제·숨김 등으로 열 수 없는 글 — 상세와 같은 기준(C0002 / 404)으로 없는 글 화면.

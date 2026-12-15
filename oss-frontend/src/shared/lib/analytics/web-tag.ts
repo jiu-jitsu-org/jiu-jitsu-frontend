@@ -67,7 +67,13 @@ function installGtag(measurementId: string): void {
   window.gtag("js", new Date());
   // page_title은 config가 아니라 set으로 둔다 — config 값은 set보다 우선해, config에 두면 화면마다 바꿀 수 없다.
   window.gtag("set", { page_title: DEFAULT_PAGE_TITLE });
-  window.gtag("config", measurementId, { send_page_view: false });
+  // Google 신호 · 광고 개인화는 끈다(#724) — 처리방침(맞춤형 광고 · 다른 사이트 추적에 안 씀)과 앱 설정에 맞춤.
+  // 태그 값이 GA 속성(콘솔) 설정보다 우선해 dev · 운영 속성 모두 같다.
+  window.gtag("config", measurementId, {
+    send_page_view: false,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+  });
 
   const script = document.createElement("script");
   script.async = true;

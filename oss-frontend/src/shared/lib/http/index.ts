@@ -24,6 +24,8 @@ export {
   ApiError,
   ApiErrorCode,
   isApiErrorBody,
+  isLoginRequiredFailure,
+  isRefreshableAuthCode,
   toApiError,
   type ApiErrorBody,
 } from "./api-error";

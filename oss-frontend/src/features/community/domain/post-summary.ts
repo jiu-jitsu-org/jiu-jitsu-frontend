@@ -78,6 +78,11 @@ export type BoardListQuery = {
   /** 0-base 페이지 번호. */
   page: number;
   size: number;
+  /**
+   * 커서 — 이전 응답의 마지막 글 id(#723, backend#324). 주면 서버가 그 글 다음부터 size개를 준다(page는 무시하고
+   * 응답 page는 0, totalElements는 커서 뒤 남은 수). 그 글이 지워졌어도 이어 준다. 없으면 페이지 번호로.
+   */
+  cursorId?: number;
   /** Spring sort 표현(예: "createdAt,desc"). 미지정 시 서버 기본 정렬. */
   sort?: string;
 };

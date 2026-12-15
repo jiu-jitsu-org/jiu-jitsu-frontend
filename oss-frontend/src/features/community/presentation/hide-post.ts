@@ -1,6 +1,6 @@
 "use client";
 
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 
 /**
@@ -23,7 +23,7 @@ export async function toggleHidePost(postId: number): Promise<boolean | null> {
   }).catch(() => null);
 
   if (!response?.ok) {
-    if (response?.status === 401) {
+    if (await isLoginRequiredResponse(response)) {
       requestNativeLogin("session_expired");
     }
     return null;

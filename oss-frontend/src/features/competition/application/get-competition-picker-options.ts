@@ -2,7 +2,6 @@ import {
   createGetCompetitionDetailUseCase,
   createGetCompetitionPickerUseCase,
 } from "@/features/competition/application/competition-use-case-factory";
-import { isCompetitionEnabled } from "@/features/competition/application/is-competition-enabled";
 import type { Competition } from "@/features/competition/domain/competition";
 import { daysBetween } from "@/features/competition/domain/competition-registration";
 import { readServerNow, toKstDateKey } from "@/shared/lib/time";
@@ -58,13 +57,11 @@ let inflight: Promise<CompetitionPickerOption[] | null> | null = null;
  *
  * 글 수정은 글 조회와 같이 시작하려고 목록만 먼저 읽고(#441), 글을 받은 뒤 withSelectedCompetition으로
  * 이 글이 고른 대회를 합친다. 읽기에 실패하면 기억해 둔 목록(어제 것이라도), 그것도 없으면 빈 목록 —
- * 글쓰기를 막지 않는다. 실패를 삼켜 먼저 시작해 두어도 거부되지 않는다. 대회 화면이 꺼진 배포에서는 빈 목록이다 —
- * 고르기 칸이 나오지 않는다.
+ * 글쓰기를 막지 않는다. 실패를 삼켜 먼저 시작해 두어도 거부되지 않는다.
  */
 export async function loadPickableCompetitionOptions(): Promise<
   CompetitionPickerOption[]
 > {
-  if (!isCompetitionEnabled()) return [];
   const now = readServerNow();
   // 날짜가 바뀌었으면 기억한 목록을 쓰지 않고 기다려 새로 받는다 — 끝난 지 30일 거르기가 하루 어긋나지 않게.
   if (cachedPicker && cachedPicker.today === toKstDateKey(now)) {
@@ -121,13 +118,11 @@ function refreshPicker(): Promise<CompetitionPickerOption[] | null> {
  * 글 수정 — 이 글이 이미 고른 대회(include)를 고르기 목록 맨 위에 둔다(목록에 있던 같은 대회는 뺀다).
  * 목록 밖이어도 보이고 지울 수 있게. 고른 대회가 미공개로 바뀌어 카드 없이 id만 있으면(includeId)
  * '볼 수 없는 대회' 자리를 맨 위에 둔다. 목록 읽기에 실패했어도 고른 대회 하나는 남긴다.
- * 대회 화면이 꺼진 배포에서는 빈 목록 — 고르기 칸이 나오지 않는다.
  */
 export function withSelectedCompetition(
   options: CompetitionPickerOption[],
   { include = null, includeId = null }: SelectedCompetition,
 ): CompetitionPickerOption[] {
-  if (!isCompetitionEnabled()) return [];
   const kept: CompetitionPickerOption | null = include
     ? toPickerOption(include)
     : includeId !== null
@@ -147,13 +142,13 @@ export function withSelectedCompetition(
  * 새 글쓰기의 대회 고르기(#433) — 대회 이야기의 "첫 글 남기기"로 들어오면 그 대회를 미리 골라 둔다.
  *
  * 미리 고를 대회가 고르기 목록에 없으면 상세로 읽어 맨 위에 넣는다(20개 밖·오래 지난 대회도 고를 수 있게).
- * 대회 화면이 꺼진 배포이거나, 없는·미공개 대회이거나, 읽기에 실패하면 미리 고르지 않는다(빈 글쓰기).
+ * 없는·미공개 대회이거나 읽기에 실패하면 미리 고르지 않는다(빈 글쓰기).
  */
 export async function getCompetitionPickerForWrite(
   preselectId: number | null,
 ): Promise<{ options: CompetitionPickerOption[]; initialId: number | null }> {
   const options = await loadPickableCompetitionOptions();
-  if (preselectId === null || !isCompetitionEnabled()) {
+  if (preselectId === null) {
     return { options, initialId: null };
   }
   if (options.some((option) => option.id === preselectId)) {
@@ -176,7 +171,6 @@ export async function getCompetitionPickerForWrite(
 export async function searchCompetitionPickerOptions(
   keyword: string,
 ): Promise<CompetitionPickerOption[] | null> {
-  if (!isCompetitionEnabled()) return null;
   try {
     const page = await createGetCompetitionPickerUseCase(null).execute(keyword);
     return page.competitions.map(toPickerOption);

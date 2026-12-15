@@ -39,7 +39,7 @@ import {
   type ResultCardGroup,
 } from "@/features/competition/domain/competition-result-prompt";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 import { readServerNow, toKstDateKey } from "@/shared/lib/time";
 
 export type CompetitionListItem = {
@@ -302,8 +302,9 @@ function fetchPage(
   return createGetCompetitionListUseCase(accessToken).execute(query);
 }
 
+/** 만료(A0003) · 무효(A0006) 토큰 — 앱에 갱신을 맡기면 풀린다. */
 function isExpiredToken(error: unknown): boolean {
-  return toApiError(error).code === ApiErrorCode.EXPIRED_TOKEN;
+  return isRefreshableAuthCode(toApiError(error).code);
 }
 
 function toChunk(page: CompetitionPage): CompetitionListChunk {

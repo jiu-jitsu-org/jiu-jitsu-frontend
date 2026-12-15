@@ -58,17 +58,6 @@ test("내용을 고치면 새 키를 쓴다", () => {
   }
 });
 
-test("대회를 생략한 것과 null은 같은 글이다", () => {
-  const omitted = {
-    categoryId: input.categoryId,
-    title: input.title,
-    body: input.body,
-    imageFileIdList: input.imageFileIdList,
-    tags: input.tags,
-  };
-  assert.equal(createPostFingerprint(omitted), createPostFingerprint(input));
-});
-
 test("키는 비었거나 128자를 넘으면 쓰지 않는다", () => {
   assert.equal(parseIdempotencyKey(null), undefined);
   assert.equal(parseIdempotencyKey("  "), undefined);

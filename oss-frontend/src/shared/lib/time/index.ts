@@ -1,6 +1,7 @@
 export {
   formatExactDateTime,
-  formatKstMonthDayHour,
+  formatKstDate,
+  formatKstMonthDayTime,
   formatRelativeTime,
   toKstDateKey,
   toKstHour,

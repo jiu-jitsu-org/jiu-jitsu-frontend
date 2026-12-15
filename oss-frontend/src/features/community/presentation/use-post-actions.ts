@@ -13,7 +13,7 @@ import {
   trackContentSave,
 } from "@/features/community/presentation/reaction-analytics";
 import { currentScreenName, type ScreenName } from "@/shared/lib/analytics";
-import { bffFetch } from "@/shared/lib/http/bff-fetch";
+import { bffFetch, isLoginRequiredResponse } from "@/shared/lib/http/bff-fetch";
 import { requestNativeLogin } from "@/shared/lib/native-bridge";
 import { useToast } from "@/shared/ui";
 
@@ -123,7 +123,7 @@ export function usePostActions(
         });
 
         if (!response.ok) {
-          if (response.status === 401) {
+          if (await isLoginRequiredResponse(response)) {
             // 비로그인 → 네이티브 로그인 유도(소프트)
             loginRequested = true;
             requestNativeLogin(kind === "like" ? "like" : "save");
@@ -181,7 +181,7 @@ export function usePostActions(
       setState((prev) => applyToggle(prev, kind, settled));
       // 말없이 꺼지면 눌렸는지 알 수 없다(망 끊김 · 지워진 글) — 401은 로그인 안내가 대신한다.
       if (suspension) {
-        showAccountSuspended(toast, suspension, "like");
+        showAccountSuspended(toast, suspension);
       } else if (!loginRequested) {
         toast.show(
           kind === "like"

@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
-  isCompetitionEnabled,
-  withoutCompetitionWhenDisabled,
-} from "@/features/competition/application/is-competition-enabled";
-import {
   parsePostBody,
   requireSessionOr401,
   toErrorResponse,
@@ -31,6 +27,10 @@ import type { ApiSuccessResponse } from "@/shared/types/api";
  * `boardListType=SEARCH&searchKeyword=`면 글 검색이고, 그 밖은 메인 피드(FEED)다. 검색어가 비면
  * 업스트림을 부르지 않고 빈 페이지를 돌려준다 — 서버도 빈 페이지지만 0건 검색어 기록(#266)에 남지 않게.
  *
+ * 다음 목록은 `cursorId`(이전 응답의 마지막 글 id)로 이어 받는다(#723) — 페이지 번호로 받으면 그 사이 지워진 글만큼
+ * 서버 목록이 당겨져 경계의 글을 건너뛴다. page도 함께 오는데, 서버는 커서가 있으면 page를 무시하고 page 0일 때만
+ * 조회 · 검색어 기록을 남기므로 이어 받기가 첫 조회로 세지지 않게 그대로 넘긴다.
+ *
  * 초기 목록은 Server Component가 직접 application을 호출하지만, 이후 페이지는 클라이언트가
  * 이 BFF로 요청한다(Browser → app/api → application → infrastructure). 목록 열람은 비로그인도
  * 가능하므로 세션 토큰은 있으면 viewer 상태(liked/bookmarked)를 채우고 없으면 익명 조회한다.
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
   const rawSize = Number(searchParams.get("size"));
   const rawCategoryId = Number(searchParams.get("categoryId"));
   const rawCompetitionId = Number(searchParams.get("competitionId"));
+  const rawCursorId = Number(searchParams.get("cursorId"));
   const searchKeyword =
     normalizeSearchKeyword(searchParams.get("searchKeyword") ?? "") ||
     undefined;
@@ -55,13 +56,16 @@ export async function GET(request: NextRequest) {
     Number.isInteger(rawCategoryId) && rawCategoryId > 0
       ? rawCategoryId
       : undefined;
-  // 이 대회 글만(#598, backend#269). 대회 화면이 꺼진 배포에서는 받지 않는다.
+  // 이 대회 글만(#598, backend#269).
   const competitionId =
-    isCompetitionEnabled() &&
     Number.isInteger(rawCompetitionId) &&
     rawCompetitionId > 0
       ? rawCompetitionId
       : undefined;
+
+  // 이전 응답의 마지막 글 id(#723, backend#324) — 양의 정수일 때만 넘긴다(없으면 페이지 번호로).
+  const cursorId =
+    Number.isInteger(rawCursorId) && rawCursorId > 0 ? rawCursorId : undefined;
 
   // 카테고리 탭(#590)은 CATEGORY + categoryId, 글 검색(#591)은 SEARCH, 그 밖에는 FEED.
   const requestedListType = searchParams.get("boardListType");
@@ -76,6 +80,7 @@ export async function GET(request: NextRequest) {
     boardListType,
     page: Number.isInteger(rawPage) && rawPage >= 0 ? rawPage : 0,
     size: Number.isInteger(rawSize) && rawSize > 0 ? rawSize : FEED_PAGE_SIZE,
+    cursorId,
     categoryId,
     competitionId,
     searchKeyword,
@@ -92,12 +97,9 @@ export async function GET(request: NextRequest) {
   const accessToken = await readSessionToken();
 
   try {
-    // 고른 대회 카드(#379)는 목록 응답에 실려 온다. 대회 화면이 꺼진 배포에서는 뗀다.
-    const list = await createGetPostListUseCase(accessToken).execute(query);
-    const data: PostList = {
-      ...list,
-      items: withoutCompetitionWhenDisabled(list.items),
-    };
+    // 고른 대회 카드(#379)는 목록 응답에 실려 온다.
+    const data: PostList =
+      await createGetPostListUseCase(accessToken).execute(query);
 
     return NextResponse.json<ApiSuccessResponse<PostList>>({
       success: true,

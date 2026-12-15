@@ -28,7 +28,7 @@ import {
 } from "@/features/competition/domain/competition-schedule";
 import type { CompetitionStoryList } from "@/features/competition/domain/competition-story";
 import { readSessionToken } from "@/shared/lib/auth";
-import { ApiErrorCode, toApiError } from "@/shared/lib/http";
+import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
 export type CompetitionDetailPageData =
   | {
@@ -108,7 +108,7 @@ export async function getCompetitionDetailPageData({
   try {
     detail = await loadCompetitionDetail(competitionId, accessToken);
   } catch (error) {
-    if (accessToken && toApiError(error).code === ApiErrorCode.EXPIRED_TOKEN) {
+    if (accessToken && isRefreshableAuthCode(toApiError(error).code)) {
       return { ok: false, reason: "session-expired" };
     }
     return { ok: false, reason: "failed" };
@@ -147,7 +147,7 @@ export async function getCompetitionDetailPageData({
 }
 
 /**
- * 대회 이야기(#366) — 만료 토큰이면 익명으로 다시 읽는다(글 목록은 익명으로도 볼 수 있다). 못 읽으면 null.
+ * 대회 이야기(#366) — 만료 · 무효 토큰이면 익명으로 다시 읽는다(글 목록은 익명으로도 볼 수 있다). 못 읽으면 null.
  */
 async function loadStories(
   competitionId: number,
@@ -158,7 +158,7 @@ async function loadStories(
       competitionId,
     );
   } catch (error) {
-    if (accessToken && toApiError(error).code === ApiErrorCode.EXPIRED_TOKEN) {
+    if (accessToken && isRefreshableAuthCode(toApiError(error).code)) {
       return createGetCompetitionStoriesUseCase(null)
         .execute(competitionId)
         .catch(() => null);

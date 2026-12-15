@@ -63,6 +63,8 @@ export type Competition = {
   fees?: CompetitionFee[];
   /** 참가비 기준 한 줄. 예: "성인 1종목 기준" */
   feeNote?: string;
+  /** 일정 안내 한 줄(#711) — 상세에서 '일시' 아래에 둔다. 예: "계체 09:00부터 · 키즈부 먼저". 공백뿐이면 없다. */
+  scheduleNote?: string;
   /** 대회 공지와 마지막으로 맞춰 본 날 "YYYY-MM-DD"(#365). 아직 확인하지 못한 대회는 없다. */
   verifiedOn?: string;
   /** 이 대회 마감 알림을 켰는지(#376) — 상세에만 온다. 실제 수신은 설정의 관심 대회 알림도 켜져 있어야 한다. */

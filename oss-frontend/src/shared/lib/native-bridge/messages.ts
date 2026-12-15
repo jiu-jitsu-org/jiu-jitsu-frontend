@@ -22,7 +22,7 @@ export const OutboundMessageType = {
   // 로그아웃은 앱 설정이 소유하고, 웹은 AUTH_LOGOUT을 받아 세션만 정리한다.
   AUTH_LOGIN_PROMPT: "AUTH_LOGIN_PROMPT",
   // 토큰 만료 복구: refreshToken은 네이티브만 보유하므로 웹은 스스로 갱신할 수 없다.
-  // 만료(백엔드 A0003) 감지 시 네이티브에 갱신을 요청 → 네이티브가 AUTH_LOGIN_SUCCESS(새 토큰)
+  // 만료 · 무효(백엔드 A0003 · A0006) 감지 시 네이티브에 갱신을 요청 → 네이티브가 AUTH_LOGIN_SUCCESS(새 토큰)
   // 또는 AUTH_SESSION_EXPIRED로 응답한다.
   AUTH_TOKEN_REFRESH_REQUEST: "AUTH_TOKEN_REFRESH_REQUEST",
   // 네비게이션: 풀 웹뷰 서브뷰 푸시/팝 (게시글 상세 등). 범용이라 대상은 payload.url로 전달.
@@ -112,6 +112,10 @@ export const InboundMessageType = {
   AUTH_LOGOUT: "AUTH_LOGOUT",
   // 네이티브 뒤로가기(스와이프 백). 가드를 켠(SET_LEAVE_GUARD enabled:true) 화면에만 보낸다. 웹이 한 단계
   // 위로 처리하고(시트 닫기·이탈 확인 등) 실제로 닫을 때만 스스로 CLOSE_SUBVIEW를 보낸다.
+  // 안드로이드 앱은 첫 화면(홈 · 대회 탭) 문서가 SET_SHEET_OPEN open:true를 알린 동안의 시스템 뒤로도 보낸다(#714 ·
+  // jiu-jitsu-android#32) — 가드는 켜지 않아도 된다. 웹은 맨 위 웹 시트 하나를 닫고(useNativeSheetBack), 다 내려가면
+  // 지금처럼 open:false를 보낸다. 닫을 시트가 없으면(내려가는 중 등) 무시한다. 이탈 가드가 붙은 문서(글쓰기 · 수정 등)에서는
+  // 시트 쪽은 손대지 않고 가드가 한 단계 위로 처리한다 — 서브뷰에는 지금처럼 가드를 켠 화면에만 보낸다.
   BACK_PRESSED: "BACK_PRESSED",
   // SHOW_CONFIRM_DIALOG / SHOW_SELECT_SHEET의 결과. requestId로 어느 요청의 답인지 식별한다.
   CONFIRM_DIALOG_RESULT: "CONFIRM_DIALOG_RESULT",

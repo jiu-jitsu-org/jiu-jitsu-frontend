@@ -1,118 +1,78 @@
 import {
   Lead,
-  Notice,
-  OrderedList,
   PolicyDocument,
+  PolicyTable,
   Section,
   UnorderedList,
 } from "./policy-document";
+import { CURRENT_POLICY_VERSION } from "../domain/policy-versions";
 
 /**
- * Presentation page for the OSS marketing consent notice.
+ * OSS 마케팅 정보 알림 수신 동의(법률상 광고성 정보 수신 동의) v1.0.0.
  *
- * Plain text document describing what optional marketing communications
- * users may receive and how to opt out. Visual primitives are shared via
- * `./policy-document` for consistency with other policy pages.
+ * 본문은 확정 문서를 글자 그대로 옮긴 정적 텍스트다. 문서를 고치면 본문과
+ * `CURRENT_POLICY_VERSION`을 함께 바꾼다. 부품은 `./policy-document`를 같이 쓴다.
  */
 export function MarketingConsentPage() {
   return (
-    <PolicyDocument title="마케팅 정보 수신 동의" subtitle="서비스명: OSS">
-      <Lead>
-        본 동의는 「정보통신망 이용촉진 및 정보보호 등에 관한 법률」 제50조 및
-        같은 법 시행령에 따라, 「JiuJitsuLab」(이하 &quot;운영자&quot;)이
-        제공하는 주짓수 커뮤니티 서비스 「OSS」(이하 &quot;서비스&quot;)
-        이용자에게 발송하는 <strong>광고성 정보 수신 여부</strong>에 관한
-        사항을 안내합니다.
-      </Lead>
-      <Lead>
-        본 동의는 <strong>선택 사항</strong>이며, 동의하지 않더라도 회원가입 및
-        서비스의 기본 이용에는 어떠한 제한도 없습니다. 단, 동의하지 않을 경우
-        운영자가 안내하는 이벤트·혜택 정보를 받지 못할 수 있습니다.
-      </Lead>
+    <PolicyDocument title="마케팅 정보 알림 수신 동의" version={CURRENT_POLICY_VERSION}>
+      <Lead>법률상 이름: 광고성 정보 수신 동의 (정보통신망법 제50조)</Lead>
+      <Lead>OSS(운영자: 박현선)가 앱 푸시로 보내는 소식을 받을지 정하는 동의예요. 동의하지 않아도 OSS의 모든 기능을 똑같이 쓸 수 있어요.</Lead>
 
-      <Section title="1. 수집·이용 목적">
-        <p>운영자는 다음 목적을 위해 광고성 정보를 발송할 수 있습니다.</p>
+      <Section title="1. 어떤 소식을 보내나요?">
         <UnorderedList>
-          <li>운영자 제공 콘텐츠(게시물·영상·가이드 등)의 신규 등록 안내 및 추천</li>
-          <li>주짓수 대회·세미나·오픈매트 등 이벤트 안내 및 참여 신청 안내</li>
-          <li>커뮤니티 활성화를 위한 기획전·챌린지·설문 등의 참여 안내</li>
-          <li>신규 기능·업데이트 등 서비스 개선 사항 안내(광고성 정보에 해당하는 경우)</li>
-          <li>제휴 도장·브랜드와 관련된 혜택·할인 정보 제공</li>
-          <li>그 밖에 서비스 이용에 도움이 되는 부가 정보 제공</li>
+          <li>이번 주 인기 글 등 커뮤니티 소식</li>
+          <li>관심 대회로 등록하지 않은 대회의 일정 추천 (접수 마감이 가까운 대회처럼 모든 회원에게 같은 기준으로 골라요)</li>
+          <li>새 기능, 이벤트 안내</li>
         </UnorderedList>
-        <Notice>
-          서비스 운영상 필수적인 공지(약관·정책 변경, 보안, 계정 안내, 댓글·좋아요
-          등 본인 활동 관련 알림 등)는 본 동의 여부와 무관하게 발송됩니다.
-        </Notice>
+        <p>동의와 상관없이 보내는 알림도 있어요. 내 글에 달린 댓글과 좋아요, 관심 등록한 대회의 마감 알림, 내가 투표한 밸런스 게임 결과, 점검과 약관 변경 같은 공지는 동의하지 않아도 보내요. 이 알림들도 앱 설정에서 종류별로 끌 수 있어요(계정·보안 안내는 제외).</p>
       </Section>
 
-      <Section title="2. 마케팅 정보 수신 채널">
-        <p>
-          이용자는 아래 채널을 통해 광고성 정보를 수신하며, 동의 여부는 채널별로
-          개별 선택할 수 있습니다.
-        </p>
+      <Section title="2. 어떻게 보내나요?">
         <UnorderedList>
-          <li>
-            ☐ <strong>앱 푸시 알림</strong> (OSS 앱)
-          </li>
+          <li>받는 방법: 앱 푸시와 앱 안 알림함</li>
+          <li>알림 제목 앞에 &quot;(광고)&quot;를 붙여요.</li>
+          <li>밤 9시부터 다음 날 아침 8시까지는 보내지 않아요.</li>
+          <li>알림마다 수신 거부 방법(앱 설정에서 끄기)을 함께 알려 드려요.</li>
         </UnorderedList>
-        <Notice>
-          향후 이메일, 카카오 알림톡 등 발송 채널이 추가될 경우, 운영자는 본 동의
-          내용을 사전에 갱신하고 별도로 이용자의 동의를 받습니다.
-        </Notice>
+        <p>이메일, 문자 등 다른 방법으로 보내게 되면 미리 다시 동의를 받아요.</p>
       </Section>
 
-      <Section title="3. 보유 및 이용 기간">
+      <Section title="3. 어떤 정보를 쓰나요?">
+        <PolicyTable
+          headers={["항목", "목적", "보유 기간"]}
+          rows={[
+            [
+              "동의 여부, 동의·철회 일시",
+              "동의한 회원에게만 보내기, 동의 기록",
+              "탈퇴 신청 후 30일",
+            ],
+            [
+              "푸시 알림 토큰, 회원 번호",
+              "알림 보내기",
+              "푸시 알림 토큰: 로그아웃하거나 탈퇴를 신청하면 바로 삭제. 회원 번호: 회원 정보와 같음 (개인정보 처리방침 제2조)",
+            ],
+          ]}
+        />
+        <p>회원의 프로필(띠, 소속 도장 등), 글, 활동 기록을 분석해 맞춤 광고를 보내지 않아요. 동의한 회원 모두에게 같은 내용을 보내요. 나중에 맞춤 추천을 하게 되면 미리 별도 동의를 받아요.</p>
+      </Section>
+
+      <Section title="4. 동의를 바꾸려면">
         <UnorderedList>
-          <li>
-            광고성 정보는{" "}
-            <strong>이용자가 수신 동의를 철회하거나 회원 탈퇴하는 시점까지</strong>{" "}
-            발송됩니다.
-          </li>
-          <li>동의 철회 또는 탈퇴 즉시 해당 목적의 발송은 중단됩니다.</li>
+          <li>철회: 앱 설정에서 마케팅 정보 알림을 끄면 돼요.</li>
+          <li>다시 동의: 같은 화면에서 다시 켜면 돼요.</li>
+          <li>동의하거나 철회하면 바로 &quot;○년 ○월 ○일에 수신 동의(철회)했어요&quot;라고 알려 드려요.</li>
+          <li>기기 설정에서 OSS 알림을 끄면 알림이 오지 않지만, 동의가 철회되는 것은 아니에요. 동의를 철회하려면 위 방법으로 해 주세요.</li>
+          <li>탈퇴를 신청하면 광고성 알림도 더 이상 보내지 않아요.</li>
         </UnorderedList>
       </Section>
 
-      <Section title="4. 동의 철회 방법">
-        <p>
-          이용자는 언제든지 다음의 방법으로 광고성 정보 수신 동의를 철회할 수
-          있습니다.
-        </p>
-        <UnorderedList>
-          <li>
-            앱 내 <strong>[설정 &gt; 알림 설정]</strong> 화면에서 마케팅 알림
-            수신을 OFF
-          </li>
-          <li>단말기 자체의 푸시 알림 권한 해제</li>
-          <li>운영자 이메일(jiujitsulab.team@gmail.com)로 철회 요청</li>
-        </UnorderedList>
-      </Section>
-
-      <Section title="5. 유의사항">
-        <OrderedList>
-          <li>
-            본 동의는 「정보통신망법」 제50조 제8항에 따라, 이용자가 동의한
-            날부터 <strong>2년이 경과한 시점</strong>에 운영자가 수신 동의 유지
-            여부를 재확인할 수 있습니다.
-          </li>
-          <li>
-            운영자는 「정보통신망법」 제50조 제4항에 따라 광고성 정보 발송 시
-            제목 또는 본문에 &quot;(광고)&quot; 표시 등 법령이 정한 사항을
-            표기합니다.
-          </li>
-          <li>
-            야간 시간대(오후 9시 ~ 다음 날 오전 8시)에는 별도의 사전 동의 없이는
-            광고성 푸시 알림을 발송하지 않습니다.
-          </li>
-          <li>
-            만 14세 미만 아동은 회원가입이 제한되므로 본 동의의 대상이 되지
-            않습니다.
-          </li>
-        </OrderedList>
+      <Section title="5. 2년마다 다시 확인해요">
+        <p>동의한 날부터 2년마다 계속 받을지 알림으로 확인해요. 별다른 의사 표시가 없으면 동의가 유지돼요.</p>
       </Section>
 
       <Section title="부칙">
-        <p>본 동의의 시행일은 추후 공지합니다.</p>
+        <p>이 동의는 2026년 12월 20일부터 시행합니다.</p>
       </Section>
     </PolicyDocument>
   );
