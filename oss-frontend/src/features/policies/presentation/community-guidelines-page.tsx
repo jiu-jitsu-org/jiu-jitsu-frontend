@@ -174,6 +174,7 @@ export function CommunityGuidelinesPage({ inSubview = false }: { inSubview?: boo
         />
         <UnorderedList>
           <li>위반 횟수를 세는 기간: 최근 1년. 1년이 지난 위반은 횟수에서 빠져요</li>
+          <li>탈퇴한 뒤 같은 소셜 계정이나 같은 이메일 주소로 다시 가입해도 최근 1년의 위반 횟수는 이어져요</li>
         </UnorderedList>
         <p>2. 아래처럼 피해가 크거나 법을 어긴 경우에는 횟수와 상관없이 바로 영구 이용 정지할 수 있어요.</p>
         <UnorderedList>
