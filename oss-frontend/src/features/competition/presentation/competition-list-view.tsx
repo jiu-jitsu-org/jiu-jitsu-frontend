@@ -160,6 +160,8 @@ export function CompetitionListView({
   const filterBarRef = useRef<HTMLDivElement>(null);
   const filterBarBackgroundRef = useRef<HTMLDivElement>(null);
   const topGlassRef = useRef<HTMLDivElement>(null);
+  // 맨 위 빈자리(top-glass-spacer) — 필터 줄이 원래 놓인 문서 위치를 잰다. 브라우저는 '앱으로 보기' 배너가 위에 있다(#745).
+  const topSpacerRef = useRef<HTMLDivElement>(null);
   const topGlass = useNativeTopGlass();
   const listRef = useRef<HTMLDivElement>(null);
   const [passedMonthIndex, setPassedMonthIndex] = useState<number | null>(null);
@@ -623,13 +625,17 @@ export function CompetitionListView({
   };
 
   // 필터 줄 바탕은 줄 아래로 8px 더 내려와 지나가는 카드를 옅게 지운다. 맨 위에 서 있을 때는 그 8px이
-  // 바로 아래 배너 윗부분을 덮어 검은 배너 위로 회색 막이 비쳐, 스크롤한 만큼만(최대 8px) 내려오게 한다.
+  // 바로 아래 배너 윗부분을 덮어 검은 배너 위로 회색 막이 비쳐, 줄이 붙은 뒤 스크롤한 만큼만(최대 8px) 내려오게 한다.
+  // 줄 위에 '앱으로 보기' 배너가 있으면(브라우저, #745) 배너가 다 지나가야 줄이 붙으니 그만큼 빼고 잰다. 앱은 0이다.
   useEffect(() => {
     const background = filterBarBackgroundRef.current;
     if (!background) return;
     const update = () => {
+      const start =
+        (topSpacerRef.current?.getBoundingClientRect().top ?? 0) +
+        window.scrollY;
       const reach = Math.min(
-        Math.max(window.scrollY, 0),
+        Math.max(window.scrollY - start, 0),
         FILTER_BAR_FADE_OUTSIDE,
       );
       background.style.bottom = `${-reach}px`;
@@ -695,7 +701,7 @@ export function CompetitionListView({
   return (
     <>
       {/* 앱 머리줄 뒤까지 깔린 웹이면 맨 위를 머리줄 높이만큼 비운다(벨트 색이 깔린 동안 앱 머리는 벨트 색). */}
-      <div aria-hidden className="top-glass-spacer" />
+      <div ref={topSpacerRef} aria-hidden className="top-glass-spacer" />
       <CompetitionTopTint
         rank={beltRank ?? "white"}
         shown={tintShown}

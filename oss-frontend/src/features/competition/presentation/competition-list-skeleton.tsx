@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { CompetitionListOpenInAppBanner } from "@/features/competition/presentation/competition-list-open-in-app-banner";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 /** 줄마다 150ms씩 늦춰 위에서 아래로 물결치게 깜빡인다(메인 피드 스켈레톤과 같은 방식). */
@@ -21,6 +22,8 @@ export function CompetitionListSkeleton() {
       aria-hidden
       className="feed-bounce-scroll min-h-screen bg-surface-container"
     >
+      {/* 브라우저면 목록과 같은 자리에 '앱으로 보기' 배너(#745) — 스켈레톤 → 목록으로 바뀔 때 배너가 튀지 않게. */}
+      <CompetitionListOpenInAppBanner />
       <div
         style={pulseDelay(0)}
         className="flex gap-2 px-4 py-3 motion-safe:animate-pulse"
