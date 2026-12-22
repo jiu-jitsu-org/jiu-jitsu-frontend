@@ -2,6 +2,7 @@ import { SessionExpiredRecovery } from "@/features/auth/presentation/session-exp
 import type { CompetitionListPageData } from "@/features/competition/application/get-competition-list-page-data";
 import { FeedErrorState } from "@/features/community/presentation/feed-error-state";
 import { CompetitionAlertProvider } from "@/features/competition/presentation/competition-alert-provider";
+import { CompetitionListOpenInAppBanner } from "@/features/competition/presentation/competition-list-open-in-app-banner";
 import { CompetitionListSkeleton } from "@/features/competition/presentation/competition-list-skeleton";
 import { CompetitionListView } from "@/features/competition/presentation/competition-list-view";
 import { NativePageReady } from "@/shared/lib/native-bridge";
@@ -27,12 +28,17 @@ export function CompetitionListPage({
   }
   return (
     // 홈 피드처럼 맨 위에서 당기면 앱의 당겨서 새로고침이 걸리게 바운스를 연다(feed-bounce-scroll, globals.css).
-    <main className="feed-bounce-scroll relative min-h-screen bg-surface-container">
-      {/* 목록이 그려지면 앱이 글꼴 · 그림을 다 받기 전에 로딩 덮개를 걷는다(jiu-jitsu-ios#261) — 홈 피드와 같이
-          실패 · 빈 목록에서도 보낸다. 탭 첫 화면이라 웹 뒤로가기 · 이탈 가드가 없어 오류 화면에 보내도 막히지 않는다.
-          앱은 이 신호까지를 화면이 뜬 시간으로 잰다(jiu-jitsu-ios#431, #583). */}
-      <NativePageReady />
-      {renderBody(data)}
+    <main className="feed-bounce-scroll min-h-screen bg-surface-container">
+      {/* 브라우저(SNS 링크로 들어온 첫 화면)면 맨 위에 '앱으로 보기' 배너(#745) — 실패 · 빈 목록에도. 앱 웹뷰는 없음. */}
+      <CompetitionListOpenInAppBanner />
+      {/* 띠 색 그라데이션(CompetitionTopTint, absolute)이 배너 아래 목록 시작점부터 깔리도록 기준을 여기에 둔다. */}
+      <div className="relative">
+        {/* 목록이 그려지면 앱이 글꼴 · 그림을 다 받기 전에 로딩 덮개를 걷는다(jiu-jitsu-ios#261) — 홈 피드와 같이
+            실패 · 빈 목록에서도 보낸다. 탭 첫 화면이라 웹 뒤로가기 · 이탈 가드가 없어 오류 화면에 보내도 막히지 않는다.
+            앱은 이 신호까지를 화면이 뜬 시간으로 잰다(jiu-jitsu-ios#431, #583). */}
+        <NativePageReady />
+        {renderBody(data)}
+      </div>
     </main>
   );
 }
