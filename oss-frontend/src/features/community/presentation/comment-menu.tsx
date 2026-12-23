@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useIsDemoMode } from "@/features/community/presentation/community-demo-context";
 import {
@@ -21,7 +21,6 @@ import { useBlockMember } from "@/features/community/presentation/use-block-memb
 import { useReportFlow } from "@/features/community/presentation/use-report-flow";
 import { closeDetail } from "@/features/community/presentation/close-detail";
 import { enqueuePendingToast, useToast } from "@/shared/ui";
-import { useNativeDialog } from "@/features/community/presentation/use-native-dialog";
 import { MoreVerticalIcon } from "@/shared/ui/icons";
 
 /**
@@ -33,7 +32,7 @@ import { MoreVerticalIcon } from "@/shared/ui/icons";
  *
  * 목록 갱신은 모두 requestCommentRefresh — 댓글 목록이 BFF로 다시 받는다(망 오류에도 문서 전체를 다시 불러오지 않게).
  *
- * 삭제: 확인 알럿 → BFF DELETE /api/community/comments/{id} → 성공 시 목록 갱신.
+ * 삭제: 확인 없이 바로 BFF DELETE /api/community/comments/{id} → 성공 시 목록 갱신 + "되돌리기" 토스트(#748).
  *   401이면 네이티브 로그인 유도. 데모(예시) 모드는 네트워크 없이 토스트만.
  * 신고: useReportFlow에 위임한다(사유 시트 → POST /reports, 완료 토스트에 [차단] #550) — 게시글 ⋮와 같은 훅이라
  *   진입 지점에 따라 신고 경험이 갈리지 않는다. 성공 시 목록 갱신 → 서버가 isReported로
@@ -44,8 +43,8 @@ import { MoreVerticalIcon } from "@/shared/ui/icons";
  *   게시글은 목록에서 빠지고 댓글은 placeholder로 바뀐다(#53).
  * 작성자 id/댓글 id는 웹이 들고 있다가 API에 직접 넘긴다(브릿지로 보내지 않음).
  *
- * 삭제·차단 확인 알럿은 useNativeDialog가 "네이티브 우선, 없으면 웹"으로 띄운다 — 피드 카드 ⋮와
- * 같은 경로다. 무엇을 물어보고 확인 후 무엇을 호출할지는 여기(웹)가 그대로 쥔다.
+ * 차단 확인 알럿과 신고 시트는 각 훅이 "네이티브 우선, 없으면 웹"으로 띄운다(useNativeDialog) — 피드 카드 ⋮와
+ * 같은 경로다. 무엇을 물어보고 확인 후 무엇을 호출할지는 웹이 그대로 쥔다.
  * 계약 상세: docs/native-dialog-bridge.md
  */
 /**
@@ -83,31 +82,25 @@ export function CommentMenu({
   isPostAuthor?: boolean;
 }) {
   const demo = useIsDemoMode();
-  const { confirm, dialog } = useNativeDialog();
   const { report, dialog: reportDialog } = useReportFlow();
   const { block: blockMember, dialog: blockDialog } = useBlockMember();
   const [open, setOpen] = useState(false);
   const toast = useToast();
+  // 삭제 요청이 한 번만 나가게 막는다(state는 다음 렌더에야 반영된다). 성공한 뒤에도 되돌리기 전까지 deleted로
+  // 둔다 — 목록을 다시 받기 전에는 ⋮가 남아 있고, 늦은 두 번째 DELETE는 되돌린 댓글을 다시 지울 수 있다.
+  const deleteStateRef = useRef<"idle" | "busy" | "deleted">("idle");
   // 비로그인에게는 메뉴 자체를 감춘다 — 외부 브라우저(#72)도 앱 웹뷰(#173)도 같다.
   // 삭제 · 신고 · 차단 모두 계정이 있어야 성립하는 동작이라, 비로그인에게는 열어줄 항목이 없다.
   const { externalBrowser, guest } = useLoginGuard();
 
   /**
-   * 삭제: 확인 알럿 → DELETE → 성공 시 목록 갱신 + "되돌리기" 토스트.
+   * 삭제: 바로 DELETE → 성공 시 목록 갱신 + "되돌리기" 토스트. 되돌릴 수 있어 확인 알럿을 띄우지 않는다(#748).
    *
    * 삭제해도 목록에서 빼지 않고 "삭제한 댓글입니다." 자리 표시로 바뀌며(서버가 isDeleted로 내려줌),
    * 토스트가 떠 있는 동안 되돌리기를 누르면 복구한다(#370). 복구 가능 시간은 업스트림이 쥐고(backend#112),
    * 토스트가 그보다 먼저 사라지므로 화면상으로는 떠 있는 동안만 복구할 수 있다.
    */
   async function handleDelete() {
-    const confirmed = await confirm({
-      title: "댓글 삭제",
-      // "복구할 수 없어요"는 빼 둔다 — 삭제 뒤 토스트의 [되돌리기]로 복구되니 서로 반대되는 말이 된다(QA F3-9).
-      confirmText: "삭제",
-      destructive: true,
-    });
-    if (!confirmed) return;
-
     // 예시(데모)에선 네트워크 없이 토스트만(목록 갱신/삭제 없음) — 되돌리기도 안내만 띄운다.
     if (demo) {
       toast.show("댓글을 삭제했어요", {
@@ -120,12 +113,22 @@ export function CommentMenu({
       return;
     }
 
-    // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이).
+    if (deleteStateRef.current === "busy") return;
+    // 이미 지웠는데 목록 갱신이 늦거나 실패해 옛 줄이 남아 있다 — 요청 없이 같은 안내를 띄우고 목록만 다시 받는다.
+    if (deleteStateRef.current === "deleted") {
+      showDeleted();
+      return;
+    }
+    deleteStateRef.current = "busy";
+
+    // 망이 끊겨 요청이 던지면 실패 안내로 보낸다(차단과 같이). 응답이 안 오는 연결이 삭제하기를 계속 막지 않게 끊는다.
     const response = await bffFetch(`/api/community/comments/${commentId}`, {
       method: "DELETE",
+      signal: AbortSignal.timeout(15_000),
     }).catch(() => null);
 
     if (!response?.ok) {
+      deleteStateRef.current = "idle";
       if (await isLoginRequiredResponse(response)) {
         requestNativeLogin("session_expired");
       }
@@ -136,12 +139,17 @@ export function CommentMenu({
       return;
     }
 
+    deleteStateRef.current = "deleted";
     track("comment_delete", { action: "delete", is_reply: isReply });
+    showDeleted();
+  }
+
+  /** 삭제 완료 안내(되돌리기) + 목록 다시 받기 — 삭제된 댓글이 "삭제한 댓글입니다." 자리 표시로 바뀐다. */
+  function showDeleted() {
     toast.show("댓글을 삭제했어요", {
       tone: "success",
       action: { label: "되돌리기", onAction: () => void handleRestore() },
     });
-    // 목록 다시 받기 — 삭제된 댓글이 "삭제한 댓글입니다." 자리 표시로 바뀐다.
     requestCommentRefresh();
   }
 
@@ -159,11 +167,16 @@ export function CommentMenu({
     ).catch(() => null);
 
     if (!response) {
+      // 응답만 잃고 서버에서는 복구됐을 수 있다 — 삭제하기가 막힌 채 남지 않게 푼다(아래 실패도 같다).
+      deleteStateRef.current = "idle";
       toast.show("댓글을 복구하지 못했어요", { tone: "error" });
       return;
     }
 
     if (!response.ok) {
+      const expired = await isRestoreExpired(response);
+      // 시간이 지난 것만 삭제된 상태가 분명하다.
+      if (!expired) deleteStateRef.current = "idle";
       if (await isLoginRequiredResponse(response)) {
         requestNativeLogin("session_expired");
         toast.show("댓글을 복구하지 못했어요", {
@@ -173,7 +186,6 @@ export function CommentMenu({
         return;
       }
 
-      const expired = await isRestoreExpired(response);
       toast.show(
         expired ? "복구할 수 있는 시간이 지났어요" : "댓글을 복구하지 못했어요",
         { tone: "error", error: { status: response.status } },
@@ -181,6 +193,7 @@ export function CommentMenu({
       return;
     }
 
+    deleteStateRef.current = "idle";
     track("comment_delete", { action: "undo", is_reply: isReply });
     toast.show("댓글을 복구했어요", { tone: "success" });
     // 목록 다시 받기 — 복구된 댓글이 다시 본문으로 돌아온다.
@@ -269,10 +282,7 @@ export function CommentMenu({
         </MenuBox>
       ) : null}
 
-      {/* 삭제·차단 확인 알럿(웹 단독 폴백 전용 — 앱에서는 네이티브가 그린다) */}
-      {dialog}
-
-      {/* 신고 알럿·사유 시트(웹 단독 폴백 전용 — 앱에서는 네이티브가 그린다) */}
+      {/* 신고 사유 시트·차단 확인 알럿(웹 단독 폴백 전용 — 앱에서는 네이티브가 그린다) */}
       {reportDialog}
       {blockDialog}
     </div>
