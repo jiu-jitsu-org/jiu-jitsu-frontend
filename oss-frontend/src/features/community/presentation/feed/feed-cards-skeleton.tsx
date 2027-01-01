@@ -25,39 +25,46 @@ export function FeedCardsSkeleton({
 }) {
   return (
     <div className={cn("flex flex-col pt-3", className)} aria-hidden>
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div
-          key={index}
-          style={pulseDelay(index + firstDelay)}
-          className="mx-2 mb-4 flex flex-col px-2 py-3 motion-safe:animate-pulse"
-        >
-          {/* 작성자 줄 — 벨트 아바타(32) · 이름 */}
-          <div className="flex h-8 items-center gap-2">
-            <div className={cn("size-8 rounded-full", BAR)} />
-            <div className={cn("h-4 w-24 rounded", BAR)} />
-          </div>
-          {/* 제목(28) — 작성자 줄 아래 8 */}
-          <div className="mt-2 flex h-7 items-center pr-8">
-            <div className={cn("h-4 w-2/3 rounded", BAR)} />
-          </div>
-          {/* 메타(18) — 제목 아래 4 */}
-          <div className="mt-1 flex h-[18px] items-center">
-            <div className={cn("h-3 w-20 rounded", BAR)} />
-          </div>
-          {/* 본문 3줄(22×3) — 메타 아래 8 */}
-          <div className="mt-2 flex flex-col">
-            {["w-full", "w-full", "w-4/5"].map((width, line) => (
-              <div key={line} className="flex h-[22px] items-center">
-                <div className={cn("h-3 rounded", width, BAR)} />
-              </div>
-            ))}
-          </div>
-          {/* 반응 줄(32) — 오른쪽 끝 */}
-          <div className="flex h-8 items-center justify-end">
-            <div className={cn("h-4 w-28 rounded", BAR)} />
-          </div>
-        </div>
+      {Array.from({ length: 4 }, (_, index) => (
+        <FeedCardSkeleton key={index} order={index + firstDelay} />
       ))}
+    </div>
+  );
+}
+
+/** 자리표시 한 장 — 홈 목록에서 아직 안 받은 글의 자리(#750)에도 쓴다. order는 깜빡이는 차례. */
+export function FeedCardSkeleton({ order }: { order: number }) {
+  return (
+    <div
+      aria-hidden
+      style={pulseDelay(order)}
+      className="mx-2 mb-4 flex flex-col px-2 py-3 motion-safe:animate-pulse"
+    >
+      {/* 작성자 줄 — 벨트 아바타(32) · 이름 */}
+      <div className="flex h-8 items-center gap-2">
+        <div className={cn("size-8 rounded-full", BAR)} />
+        <div className={cn("h-4 w-24 rounded", BAR)} />
+      </div>
+      {/* 제목(28) — 작성자 줄 아래 8 */}
+      <div className="mt-2 flex h-7 items-center pr-8">
+        <div className={cn("h-4 w-2/3 rounded", BAR)} />
+      </div>
+      {/* 메타(18) — 제목 아래 4 */}
+      <div className="mt-1 flex h-[18px] items-center">
+        <div className={cn("h-3 w-20 rounded", BAR)} />
+      </div>
+      {/* 본문 3줄(22×3) — 메타 아래 8 */}
+      <div className="mt-2 flex flex-col">
+        {["w-full", "w-full", "w-4/5"].map((width, line) => (
+          <div key={line} className="flex h-[22px] items-center">
+            <div className={cn("h-3 rounded", width, BAR)} />
+          </div>
+        ))}
+      </div>
+      {/* 반응 줄(32) — 오른쪽 끝 */}
+      <div className="flex h-8 items-center justify-end">
+        <div className={cn("h-4 w-28 rounded", BAR)} />
+      </div>
     </div>
   );
 }

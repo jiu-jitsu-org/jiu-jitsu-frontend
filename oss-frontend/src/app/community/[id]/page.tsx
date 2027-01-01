@@ -30,6 +30,9 @@ function parsePostId(id: string): number | null {
  *
  * 요약을 실패하면(없는 글·네트워크 등) 루트 기본 메타데이터로 둔다. 실제 에러 화면 분기는
  * 같은 조회를 공유하는 PostDetailScreen이 담당하므로 여기서는 미리보기만 포기한다.
+ *
+ * 검색에 여는 글(운영자 글, #750)만 여기서 커뮤니티 공통 noindex(layout.tsx)를 푼다. 정렬 · 알림 댓글 쿼리가 붙은 주소가
+ * 따로 잡히지 않게 쿼리 없는 주소를 대표 주소(canonical)로 알린다. 나머지 글은 robots를 건드리지 않아 noindex가 남는다.
  */
 export async function generateMetadata({
   params,
@@ -46,12 +49,20 @@ export async function generateMetadata({
   ]);
   if (!share) return {};
 
-  return buildShareMetadata({
+  const metadata = buildShareMetadata({
     metadataBase: origin,
     title: share.title,
     description: summarizeForShare(share.body),
     imageUrl: share.imageUrl,
   });
+  // 도메인을 모르면(host 없는 비정상 요청) 대표 주소를 만들 수 없어 열지 않는다.
+  if (!share.openToSearch || !origin) return metadata;
+
+  return {
+    ...metadata,
+    robots: { index: true, follow: true },
+    alternates: { canonical: `/community/${postId}` },
+  };
 }
 
 /**

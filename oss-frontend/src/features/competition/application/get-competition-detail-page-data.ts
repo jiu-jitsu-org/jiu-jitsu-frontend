@@ -2,10 +2,10 @@ import { cache } from "react";
 
 import {
   createGetCompetitionDetailUseCase,
-  createGetCompetitionStoriesUseCase,
   createRecordCompetitionViewUseCase,
 } from "@/features/competition/application/competition-use-case-factory";
 import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
+import { loadCompetitionStories } from "@/features/competition/application/load-competition-stories";
 import { loadMyRecordedCompetitionIds } from "@/features/competition/application/load-my-recorded-competitions";
 import type { Competition } from "@/features/competition/domain/competition";
 import type { CompetitionAlertSettings } from "@/features/competition/domain/competition-alert";
@@ -27,6 +27,7 @@ import {
   type CompetitionScheduleItem,
 } from "@/features/competition/domain/competition-schedule";
 import type { CompetitionStoryList } from "@/features/competition/domain/competition-story";
+import { isAppRequest } from "@/shared/lib/app-client/read-app-client";
 import { readSessionToken } from "@/shared/lib/auth";
 import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 
@@ -52,6 +53,11 @@ export type CompetitionDetailPageData =
       viewCount: number;
       /** 대회 이야기(#366 · #597). 읽기 실패면 null — 덩어리째 빠진다. */
       stories: CompetitionStoryList | null;
+      /**
+       * 이야기 글을 서버 HTML에서 뺐는지(#750) — 수만 있고 글은 화면이 뜬 뒤 BFF로 받는다. 대회 상세는 검색에 열려
+       * 있어 앱이 아니면 회원이 쓴 것을 싣지 않는다(검색 로봇만 가르지 않고 누구에게나 같다).
+       */
+      storiesDeferred: boolean;
       /** 결과 남기기 배너를 띄울지(#368) — 이미 내 대회 기록에 남긴 대회면 띄우지 않는다(#545). */
       promptResult: boolean;
       /** 관심 대회 마감 알림 설정(#376). 비로그인이거나 못 읽으면 null */
@@ -101,7 +107,7 @@ export async function getCompetitionDetailPageData({
   const extrasPromise = forPreview
     ? Promise.resolve([null, null] as const)
     : Promise.all([
-        loadStories(competitionId, accessToken),
+        loadCompetitionStories(competitionId, accessToken),
         accessToken ? loadCompetitionAlertSettings() : null,
       ]);
   let detail: CompetitionDetail | null;
@@ -119,12 +125,16 @@ export async function getCompetitionDetailPageData({
   const status = detailStatusOn(competition, today);
   // 결과를 물을 때만(끝난 지 며칠 안 된 대회) 내 기록을 본다 — 다른 대회 상세는 기다리지 않게. 못 읽으면 지금처럼 묻는다.
   // 이야기 · 알림 설정을 기다리는 동안 같이 읽는다.
-  const [[stories, alertSettings], recordedIds] = await Promise.all([
+  const [[stories, alertSettings], recordedIds, fromApp] = await Promise.all([
     extrasPromise,
     !forPreview && accessToken && shouldPromptResult(status)
       ? loadMyRecordedCompetitionIds()
       : null,
+    isAppRequest(),
   ]);
+  // 글이 없으면 뺄 것도 없다 — 바로 글 없는 구역을 그린다.
+  const storiesDeferred =
+    !fromApp && stories !== null && stories.stories.length > 0;
   const entryLinks = entryLinksOn(competition, today);
   return {
     ok: true,
@@ -139,32 +149,12 @@ export async function getCompetitionDetailPageData({
     interested: competition.interested,
     interestCount: competition.interestCount,
     viewCount: competition.viewCount,
-    stories,
+    stories: storiesDeferred ? { ...stories, stories: [] } : stories,
+    storiesDeferred,
     promptResult:
       shouldPromptResult(status) && !recordedIds?.has(competition.id),
     alertSettings,
   };
-}
-
-/**
- * 대회 이야기(#366) — 만료 · 무효 토큰이면 익명으로 다시 읽는다(글 목록은 익명으로도 볼 수 있다). 못 읽으면 null.
- */
-async function loadStories(
-  competitionId: number,
-  accessToken: string | null,
-): Promise<CompetitionStoryList | null> {
-  try {
-    return await createGetCompetitionStoriesUseCase(accessToken).execute(
-      competitionId,
-    );
-  } catch (error) {
-    if (accessToken && isRefreshableAuthCode(toApiError(error).code)) {
-      return createGetCompetitionStoriesUseCase(null)
-        .execute(competitionId)
-        .catch(() => null);
-    }
-    return null;
-  }
 }
 
 /** 상세를 사람이 연 것으로 센다(#362) — 화면의 Server Action이 마운트 때 한 번 부른다. 실패하면 null. */

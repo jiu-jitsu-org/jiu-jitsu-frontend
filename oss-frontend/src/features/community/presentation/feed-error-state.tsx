@@ -59,7 +59,9 @@ export function FeedErrorState({
 
   return (
     // 컨텐츠 묶음은 뷰포트 전체 기준 가로·세로 가운데 정렬. 빈 화면에서 툭 튀지 않게 옅게 나타난다.
+    // data-nosnippet: 검색 로봇이 이 안내를 보더라도 검색 결과 설명에 쓰이지 않게(#750).
     <div
+      data-nosnippet=""
       className={cn(
         "flex min-h-screen flex-col items-center justify-center gap-[13px] px-4 text-center motion-safe:animate-fade-in",
         className,

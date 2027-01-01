@@ -26,12 +26,17 @@ import { bffFetch } from "@/shared/lib/http/bff-fetch";
  * - 커서가 없는 목록(내 활동 — 쓴 글 · 저장)은 페이지 번호로 받는다. 카드를 걷어 내면(숨기기 · 신고 · 삭제 · 차단)
  *   서버 목록도 그만큼 당겨지므로, 걷어 낸 뒤 첫 loadMore는 당겨진 만큼 앞 페이지까지 다시 받아 메운다(#522).
  * - 실패하면 status="error"로 두고 loadMore 재호출(재시도)로 같은 페이지를 다시 시도한다.
+ * - 서버가 첫 페이지에서 회원 글을 뺐으면(`partial`, #750) 붙은 직후 그 페이지를 다시 읽어 채운다(`fill`). 채우기 전
+ *   목록은 빠진 글이 있어 이어 받지 않는다.
  * - 받은 페이지가 비었으면 끝으로 본다 — 서버가 빈 페이지를 "끝 아님"으로 줘도 같은 자리에서 계속 부르지 않게.
  *
  * listUrl은 목록 출처(BFF 경로)다. 기본은 메인 피드이고, 내 커뮤니티 활동(쓴 글 · 저장)처럼
  * 항목 모양이 같은 다른 목록은 경로만 바꿔 같은 훅을 쓴다. 문자열이라 참조가 안정적이다.
  */
 type FeedStatus = "idle" | "loading" | "error";
+
+/** 서버가 글을 빼고 준 첫 페이지를 채우는 중인지(#750). 온전한 목록이면 처음부터 done. */
+type FeedFill = "done" | "loading" | "error";
 
 /** 메인 피드 목록 BFF 경로(쿼리스트링 포함). page/size는 feedPageUrl이 덧붙인다. */
 export const FEED_LIST_URL = "/api/community/board?boardListType=FEED";
@@ -51,6 +56,8 @@ export function useBoardFeed(
     isLast: boolean;
     /** 목록 전체 개수(검색 결과 수). 주면 걷어 낸 만큼 뺀 개수를 `total`로 돌려준다. */
     totalElements?: number;
+    /** 서버가 첫 페이지에서 회원 글을 뺐는지(#750) — page · isLast는 빼기 전 값 그대로다. */
+    partial?: boolean;
   },
   listUrl: string = FEED_LIST_URL,
 ) {
@@ -80,6 +87,11 @@ export function useBoardFeed(
   const shiftedIdsRef = useRef(new Set<number>());
   // 통째로 다시 읽기(reloadLoaded)가 실패해 아직 서버와 못 맞춘 상태 — 다시 보이거나 연결이 돌아오면 다시 읽는다.
   const reloadPendingRef = useRef(false);
+  const [fill, setFill] = useState<FeedFill>(
+    initial.partial ? "loading" : "done",
+  );
+  // 같은 값의 즉시 사본 — 되살리기(restoreSnapshot)와 붙은 직후 채우기가 같은 커밋에서 일어나 렌더를 기다릴 수 없다.
+  const fillPendingRef = useRef(initial.partial === true);
 
   // 걷어낸 항목을 원래 위치와 함께 기억한다 — 되돌리기가 복원할 데이터를 목록만 알고 있기 때문.
   // (상세에서 숨긴 경우 상세는 이미 닫혀 있어 게시글 데이터를 들고 있지 않다.)
@@ -89,7 +101,7 @@ export function useBoardFeed(
   const [restoredEntryId, setRestoredEntryId] = useState<string | null>(null);
 
   const loadMore = useCallback(async () => {
-    if (loadingRef.current || isLast) return;
+    if (loadingRef.current || isLast || fillPendingRef.current) return;
 
     loadingRef.current = true;
     setStatus("loading");
@@ -313,6 +325,7 @@ export function useBoardFeed(
       if (pageRef.current !== lastPage) continue;
       if (lists.some((list) => list === null)) {
         reloadPendingRef.current = true;
+        if (fillPendingRef.current) setFill("error");
         return;
       }
 
@@ -335,9 +348,20 @@ export function useBoardFeed(
       );
       setRemovedIds(new Set());
       reloadPendingRef.current = false;
+      fillPendingRef.current = false;
+      setFill("done");
       return;
     }
   }, [listUrl]);
+
+  // 서버가 뺀 글을 채운다(#750). 뒤로 와 남긴 목록을 되살렸으면(레이아웃 단계, 이 effect보다 먼저) 이미 온전해 건너뛴다.
+  useEffect(() => {
+    if (fillPendingRef.current) void reloadLoaded();
+  }, [reloadLoaded]);
+  const retryFill = useCallback(() => {
+    setFill("loading");
+    void reloadLoaded();
+  }, [reloadLoaded]);
 
   // 못 맞춘 다시 읽기는 화면이 다시 보이거나 연결이 돌아올 때 다시 시도한다 — 차단한 회원 글이 새로고침 전까지 남지 않게.
   const retryPendingReload = useEffectEvent(() => {
@@ -390,6 +414,8 @@ export function useBoardFeed(
     setBaseTotal(snapshot.baseTotal);
     setRemovedIds(new Set(snapshot.removedIds));
     shiftedIdsRef.current.clear();
+    fillPendingRef.current = false;
+    setFill("done");
     setRestoredEntryId(snapshot.entryId);
   }, []);
 
@@ -421,6 +447,8 @@ export function useBoardFeed(
     page,
     isLast,
     status,
+    fill,
+    retryFill,
     total: baseTotal === null ? null : Math.max(0, baseTotal - removedIds.size),
     loadMore,
     removePost,

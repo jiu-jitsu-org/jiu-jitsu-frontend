@@ -53,6 +53,9 @@ import { EmptyState } from "@/shared/ui/empty-state";
 import { Spinner } from "@/shared/ui/spinner";
 import { readTopGlassOffset, TopGlass } from "@/shared/ui/top-glass";
 
+/** 뺀 글이 없는 목록(#750). */
+const NO_SLOTS: readonly number[] = [];
+
 /** 목록 영역 — 서버가 그린 첫 목록(null)이거나, 탭을 바꿔 클라이언트가 읽은 목록. */
 type FeedContent = {
   /** 목록을 새로 그릴 열쇠 — 같은 탭을 다시 읽어도 바뀐다. */
@@ -79,6 +82,7 @@ export function HomeFeed({
   initialFilter,
   initialCompetition,
   initialResult,
+  initialWithheldSlots = NO_SLOTS,
   competitionOptions,
   currentYear,
   balance,
@@ -88,6 +92,8 @@ export function HomeFeed({
   initialFilter: FeedFilter;
   initialCompetition: FeedCompetition | null;
   initialResult: BoardListPageDataResult;
+  /** 서버가 첫 목록에서 회원 글을 뺀 자리(#750) — 화면이 뜬 뒤 목록이 스스로 채운다. */
+  initialWithheldSlots?: readonly number[];
   /** '대회' 탭에서 대회별로 골라 볼 목록(글쓰기 대회 고르기와 같은 목록). 서버가 기다리지 않고 넘긴다. */
   competitionOptions: Promise<CompetitionPickerOption[]>;
   currentYear: number;
@@ -222,8 +228,13 @@ export function HomeFeed({
   const listUrl = feedListUrlOf(filter);
   const result = content?.result ?? initialResult;
   const contentKey = content?.key ?? feedFilterKey(initialFilter);
+  // 탭을 바꿔 여기서 읽은 목록은 늘 온전하다 — 서버가 그린 첫 목록만 회원 글이 빠져 있을 수 있다.
+  const withheldSlots = content === null ? initialWithheldSlots : NO_SLOTS;
   const showsEmpty =
-    result !== "loading" && result.ok && result.data.list.items.length === 0;
+    result !== "loading" &&
+    result.ok &&
+    result.data.list.items.length === 0 &&
+    withheldSlots.length === 0;
 
   // 빈 화면에는 목록이 없어 작성 후 복귀 감지(useFeedRevalidate)가 돌지 않는다 — 첫 글을 쓰고 돌아오면 다시 읽는다.
   useEffect(() => {
@@ -310,6 +321,7 @@ export function HomeFeed({
             result={result}
             filter={filter}
             listUrl={listUrl}
+            withheldSlots={withheldSlots}
             onRetry={() => void load(filter)}
             clientLoaded={content !== null}
           />
@@ -582,12 +594,15 @@ function FeedListContent({
   result,
   filter,
   listUrl,
+  withheldSlots,
   clientLoaded,
   onRetry,
 }: {
   result: BoardListPageDataResult;
   filter: FeedFilter;
   listUrl: string;
+  /** 첫 목록에서 회원 글이 빠진 자리(#750) — 있으면 목록이 비어 있어도 글이 없는 게 아니라 아직 안 받은 것이다. */
+  withheldSlots: readonly number[];
   /** 탭을 바꿔 클라이언트가 읽은 목록인지 — 실패 다시 시도를 라우트가 아니라 이 목록으로. */
   clientLoaded: boolean;
   onRetry: () => void;
@@ -614,7 +629,7 @@ function FeedListContent({
     );
   }
 
-  if (result.data.list.items.length === 0) {
+  if (result.data.list.items.length === 0 && withheldSlots.length === 0) {
     return <FilteredEmptyState filter={filter} />;
   }
 
@@ -623,6 +638,7 @@ function FeedListContent({
       posts={result.data.list.items}
       page={result.data.list.page}
       isLast={result.data.list.isLast}
+      withheldSlots={withheldSlots}
       listUrl={listUrl}
     />
   );

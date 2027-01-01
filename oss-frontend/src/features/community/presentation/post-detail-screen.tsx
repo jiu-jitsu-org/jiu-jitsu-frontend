@@ -72,14 +72,21 @@ export async function PostDetailScreen({
     );
   }
 
-  const { post, comments, focusedComment, competitionAlertSettings } =
-    result.data;
+  const {
+    post,
+    comments,
+    withoutMemberContent,
+    commentsDeferred,
+    focusedComment,
+    competitionAlertSettings,
+  } = result.data;
   const competition = post.competition;
   const view = (
     <>
       <PostDetailView
         post={post}
         comments={comments}
+        commentsDeferred={commentsDeferred}
         focusedComment={focusedComment}
         sort={sort}
         attachment={
@@ -97,6 +104,7 @@ export async function PostDetailScreen({
               postId={post.id}
               categoryId={post.categoryId}
               categoryName={post.categoryName}
+              openPostsOnly={withoutMemberContent}
             />
           </Suspense>
         }

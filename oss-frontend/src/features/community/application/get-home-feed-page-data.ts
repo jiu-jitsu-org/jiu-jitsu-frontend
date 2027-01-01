@@ -10,11 +10,13 @@ import {
   type FeedFilter,
 } from "@/features/community/domain/feed-filter";
 import type { PostCategory } from "@/features/community/domain/post";
+import { isPostOpenToSearch } from "@/features/community/domain/search-engine-visibility";
 import { createGetCompetitionDetailUseCase } from "@/features/competition/application/competition-use-case-factory";
 import {
   loadPickableCompetitionOptions,
   type CompetitionPickerOption,
 } from "@/features/competition/application/get-competition-picker-options";
+import { isAppRequest } from "@/shared/lib/app-client/read-app-client";
 import { readSessionToken } from "@/shared/lib/auth";
 import { readServerNow, toKstDateKey } from "@/shared/lib/time";
 
@@ -35,8 +37,14 @@ export type HomeFeedPageData = {
   competitionOptions: Promise<CompetitionPickerOption[]>;
   /** 고르기 목록의 날짜를 올해면 연도 없이 쓰려고(KST). */
   currentYear: number;
-  /** 첫 페이지. */
+  /** 첫 페이지. withheldSlots가 있으면 그중 검색에 여는 글만 들어 있다. */
   result: BoardListPageDataResult;
+  /**
+   * 첫 페이지에서 뺀 회원 글의 자리(0부터, #750) — 화면이 그 자리에 자리표시를 두고, 뜬 뒤 BFF로 첫 페이지를 다시
+   * 받아 채운다. 홈은 검색에 열려 있어 앱이 아니면 회원이 쓴 것을 서버 HTML에 싣지 않는다(검색 로봇만 가르지 않고
+   * 누구에게나 같다). 뺀 글이 없으면 빈 배열.
+   */
+  withheldSlots: number[];
 };
 
 /**
@@ -55,6 +63,37 @@ export async function getHomeFeedPageData(
   },
   sampleBelts = false,
 ): Promise<HomeFeedPageData> {
+  const [feed, fromApp] = await Promise.all([
+    loadHomeFeed(raw, sampleBelts),
+    isAppRequest(),
+  ]);
+  return fromApp ? { ...feed, withheldSlots: [] } : withoutMemberPosts(feed);
+}
+
+/** 회원 글을 뺀다 — 뺀 글이 하나도 없으면 온전한 첫 페이지 그대로다. */
+function withoutMemberPosts(
+  feed: Omit<HomeFeedPageData, "withheldSlots">,
+): HomeFeedPageData {
+  if (!feed.result.ok) return { ...feed, withheldSlots: [] };
+  const { list } = feed.result.data;
+  const items = list.items.filter(isPostOpenToSearch);
+  const withheldSlots = list.items.flatMap((post, slot) =>
+    isPostOpenToSearch(post) ? [] : [slot],
+  );
+  return {
+    ...feed,
+    result: { ok: true, data: { list: { ...list, items } } },
+    withheldSlots,
+  };
+}
+
+async function loadHomeFeed(
+  raw: {
+    categoryId?: string | string[];
+    competitionId?: string | string[];
+  },
+  sampleBelts: boolean,
+): Promise<Omit<HomeFeedPageData, "withheldSlots">> {
   const categories = await getPostCategoriesOrFallback();
   const requested = parseFeedFilter(
     { categoryId: raw.categoryId, competitionId: raw.competitionId },

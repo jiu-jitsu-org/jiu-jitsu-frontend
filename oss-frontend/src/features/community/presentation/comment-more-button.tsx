@@ -37,7 +37,9 @@ export function CommentMoreButton({
   className?: string;
 }) {
   return (
+    // data-nosnippet: 검색 로봇은 /api/를 못 읽어 실패 안내를 보게 된다 — 검색 결과 설명에 쓰이지 않게(#750).
     <div
+      data-nosnippet=""
       className={cn(
         "flex flex-wrap items-center gap-x-2 self-start",
         className,

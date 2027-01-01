@@ -1,4 +1,4 @@
-import { getServerEnv, isDevelopmentRuntime } from "@/config/env";
+import { isDevApiTarget, isDevelopmentRuntime } from "@/config/env";
 
 /**
  * /ds(디자인 시스템) 페이지를 보여줄지.
@@ -7,10 +7,5 @@ import { getServerEnv, isDevelopmentRuntime } from "@/config/env";
  * 운영 사용자에게는 404로 보인다.
  */
 export function isDesignSystemPageEnabled(): boolean {
-  if (isDevelopmentRuntime()) return true;
-  try {
-    return getServerEnv().apiBaseUrl.includes("dev-api");
-  } catch {
-    return false;
-  }
+  return isDevelopmentRuntime() || isDevApiTarget() === true;
 }

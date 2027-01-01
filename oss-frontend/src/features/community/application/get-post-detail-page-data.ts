@@ -13,7 +13,9 @@ import {
   type CommentList,
 } from "@/features/community/domain/comment";
 import type { CommentSort, PostDetail } from "@/features/community/domain/post";
+import { isPostOpenToSearch } from "@/features/community/domain/search-engine-visibility";
 import { isDevelopmentRuntime } from "@/config/env";
+import { isAppRequest } from "@/shared/lib/app-client/read-app-client";
 import { readSessionToken } from "@/shared/lib/auth";
 import { isRefreshableAuthCode, toApiError } from "@/shared/lib/http";
 import { loadCompetitionAlertSettings } from "@/features/competition/application/load-competition-alert-settings";
@@ -23,8 +25,15 @@ export type PostDetailPageData = {
   post: PostDetail;
   comments: CommentList;
   /**
+   * 회원이 쓴 것(댓글 · '○○의 다른 글' 속 회원 글)을 서버 HTML에서 뺐는지(#750) — 검색에 여는 글을 앱이 아닌 곳에서 열 때.
+   * 검색 로봇만 가르지 않는다. 앱이 아니면 누구에게나 같은 HTML을 준다.
+   */
+  withoutMemberContent: boolean;
+  /** 뺀 댓글이 있어 화면이 뜬 뒤 BFF로 받아야 하는지. 댓글이 없는 글이면 false — 바로 빈 상태를 그린다. */
+  commentsDeferred: boolean;
+  /**
    * 알림에서 연 댓글(#596) — 목록 맨 위에 먼저 보인다. 대댓글이면 원 댓글에 그 대댓글이 붙어 있다.
-   * 주소에 commentId가 없거나 못 읽으면(지워짐 · 숨김 · 다른 글의 댓글) null.
+   * 주소에 commentId가 없거나 못 읽으면(지워짐 · 숨김 · 다른 글의 댓글), 댓글을 서버 HTML에서 뺐으면 null.
    */
   focusedComment: Comment | null;
   /**
@@ -87,15 +96,42 @@ export async function getPostDetailPageData(
     // 댓글은 첫 페이지만 받는다 — 다음 페이지는 화면이 무한 스크롤로 이어 받는다(#222).
     // 댓글 목록 조회가 실패해도 게시글 상세는 보이도록 빈 목록으로 폴백(graceful degradation).
     // 알림에서 연 댓글도 같이 받는다(#596) — 덧붙는 정보라 못 읽으면 빠질 뿐이다.
-    const [post, comments, competitionAlertSettings, focusedThread] =
-      await Promise.all([
-        postPromise,
-        createGetCommentsUseCase(accessToken)
-          .execute(postId, sort)
-          .catch(() => EMPTY_COMMENTS),
-        alertSettingsPromise,
-        loadFocusedComment(postId, focusCommentId, sort, accessToken),
-      ]);
+    const [
+      post,
+      loadedComments,
+      competitionAlertSettings,
+      focusedThread,
+      fromApp,
+    ] = await Promise.all([
+      postPromise,
+      createGetCommentsUseCase(accessToken)
+        .execute(postId, sort)
+        .catch(() => null),
+      alertSettingsPromise,
+      loadFocusedComment(postId, focusCommentId, sort, accessToken),
+      isAppRequest(),
+    ]);
+
+    // 검색에 여는 글이면 앱 밖에서는 회원 댓글을 서버 HTML에 싣지 않는다(#750). 어떤 글인지는 글을 받아야 알아
+    // 같이 받은 댓글을 여기서 버린다 — 기다렸다 받으면 나머지 글 · 앱의 첫 화면이 BE 한 번만큼 늦어진다.
+    const withoutMemberContent = !fromApp && isPostOpenToSearch(post);
+    if (withoutMemberContent) {
+      return {
+        ok: true,
+        data: {
+          post,
+          comments: EMPTY_COMMENTS,
+          withoutMemberContent,
+          commentsDeferred:
+            loadedComments === null ||
+            loadedComments.items.length > 0 ||
+            loadedComments.hasNext,
+          focusedComment: null,
+          competitionAlertSettings,
+        },
+      };
+    }
+    const comments = loadedComments ?? EMPTY_COMMENTS;
 
     // 게시글 작성자 본인이 단 댓글에 "작성자" 배지를 채운다(응답에 직접 필드가 없어 id 비교로 도출).
     const commentsWithAuthor: CommentList = {
@@ -116,6 +152,8 @@ export async function getPostDetailPageData(
         data: {
           post: sample.post,
           comments: { ...commentsWithAuthor, items: sample.comments },
+          withoutMemberContent,
+          commentsDeferred: false,
           focusedComment,
           competitionAlertSettings,
         },
@@ -126,6 +164,8 @@ export async function getPostDetailPageData(
       data: {
         post,
         comments: commentsWithAuthor,
+        withoutMemberContent,
+        commentsDeferred: false,
         focusedComment,
         competitionAlertSettings,
       },

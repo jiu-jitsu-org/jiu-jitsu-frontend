@@ -144,6 +144,7 @@ export function CompetitionDetailPage({
               <CompetitionStories
                 competitionId={competition.id}
                 list={data.stories}
+                deferred={data.storiesDeferred}
                 ended={status?.kind === "ended"}
               />
             ) : null}
