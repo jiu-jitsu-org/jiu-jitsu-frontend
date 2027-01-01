@@ -127,6 +127,7 @@ export default async function Home({
       initialFilter={feed.filter}
       initialCompetition={feed.competition}
       initialResult={feed.result}
+      initialWithheldSlots={feed.withheldSlots}
       competitionOptions={feed.competitionOptions}
       currentYear={feed.currentYear}
       subview={subview}

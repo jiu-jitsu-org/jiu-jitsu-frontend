@@ -1,8 +1,7 @@
-import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
-import { parseAppClient } from "./app-client";
 import { AppClientHintProvider } from "./app-client-context";
+import { readAppClient } from "./read-app-client";
 
 /**
  * 요청 User-Agent로 앱 여부 · 버전을 읽어 아래 화면에 깐다(#510) — 서버 컴포넌트.
@@ -14,7 +13,7 @@ import { AppClientHintProvider } from "./app-client-context";
  * `private, no-store`로 보내 공유 캐시가 앱 · 브라우저 결과를 섞지 않는다.
  */
 export async function AppClientHint({ children }: { children: ReactNode }) {
-  const client = parseAppClient((await headers()).get("user-agent"));
+  const client = await readAppClient();
   return (
     <AppClientHintProvider client={client}>{children}</AppClientHintProvider>
   );

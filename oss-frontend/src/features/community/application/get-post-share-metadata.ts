@@ -1,4 +1,6 @@
+import { isSearchEngineOpen } from "@/config/env";
 import { loadPostDetail } from "@/features/community/application/get-post-detail-page-data";
+import { isPostOpenToSearch } from "@/features/community/domain/search-engine-visibility";
 import { readSessionToken } from "@/shared/lib/auth";
 
 /** 공유 미리보기 카드(og:*)에 실을 게시글 요약. */
@@ -13,6 +15,8 @@ export type PostShareMetadata = {
    * 이미지가 없는 글은 호출부가 서비스 기본 카드로 폴백한다.
    */
   imageUrl: string | null;
+  /** 검색 엔진에 여는 글인지(#750) — 운영 서버의 운영자 글만 true. */
+  openToSearch: boolean;
 };
 
 /**
@@ -35,6 +39,7 @@ export async function getPostShareMetadata(
       title: post.title,
       body: post.body,
       imageUrl: post.images[0]?.imageUrl ?? null,
+      openToSearch: isSearchEngineOpen() && isPostOpenToSearch(post),
     };
   } catch {
     return null;

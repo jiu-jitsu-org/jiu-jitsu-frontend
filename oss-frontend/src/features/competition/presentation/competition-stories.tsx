@@ -1,20 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Avatar } from "@/features/community/presentation/avatar";
 import { BeltAvatar } from "@/features/community/presentation/belt-avatar";
+import { CommentMoreButton } from "@/features/community/presentation/comment-more-button";
 import { clearPostCreated } from "@/features/community/presentation/dirty-posts";
 import { useOpenPostDetail } from "@/features/community/presentation/use-open-post-detail";
 import { useOpenPostWrite } from "@/features/community/presentation/use-open-post-write";
-import type {
-  CompetitionStory,
-  CompetitionStoryList,
+import {
+  COMPETITION_STORY_PREVIEW_COUNT,
+  type CompetitionStory,
+  type CompetitionStoryList,
 } from "@/features/competition/domain/competition-story";
 import { DetailSection } from "@/features/competition/presentation/competition-detail-sections";
 import { contentIdOf, entryPath, track } from "@/shared/lib/analytics";
 import { cn } from "@/shared/lib/cn";
+import { bffFetch } from "@/shared/lib/http/bff-fetch";
 import { resizeImageKitUrl } from "@/shared/lib/image-resize";
 import {
   isNativeBridgeAvailable,
@@ -25,6 +28,7 @@ import { Button } from "@/shared/ui/button";
 import { ChevronLeftIcon, EditIcon, PeopleIcon } from "@/shared/ui/icons";
 import { SURFACE_PRESS } from "@/shared/ui/press-styles";
 import { RelativeTime } from "@/shared/ui/relative-time";
+import { Skeleton } from "@/shared/ui/skeleton";
 
 /** 대회 이야기 구역 id — 위 요약 줄의 '이야기 N'이 여기로 내려온다(#597). */
 const STORIES_SECTION_ID = "competition-stories";
@@ -41,18 +45,23 @@ const STORIES_SECTION_ID = "competition-stories";
  *   작은 정사각형 하나. 좋아요 · 댓글 수는 두지 않는다(간소하게). 누르면 게시글 상세(피드 카드와 같은 길).
  * - 모아 보기: 홈 피드 '대회' 탭을 이 대회 글만으로 연다(#598 · jiu-jitsu-ios#437).
  * 글을 올리고 상세로 돌아오면 상세가 다시 읽어 새 글과 수가 보인다.
+ * 앱 밖에서는 서버가 수만 주고 글은 뺀다(deferred, #750 — 회원 글이 검색 로봇이 읽는 HTML에 남지 않게). 화면이 뜬 뒤 받는다.
  */
 export function CompetitionStories({
   competitionId,
   list,
+  deferred = false,
   ended,
 }: {
   competitionId: number;
   list: CompetitionStoryList;
+  /** 글이 있는데 서버가 싣지 않았는지(#750) — 화면이 뜬 뒤 BFF로 받는다. */
+  deferred?: boolean;
   /** 끝난 대회인지 — 쓰기 문구를 이야기 대신 후기로 바꾼다. */
   ended: boolean;
 }) {
-  const { totalCount, stories } = list;
+  const { totalCount } = list;
+  const { stories, failed, retry } = useStories(competitionId, list, deferred);
   const openPost = useOpenPostDetail("competition_story");
   const openFeed = useOpenCompetitionFeed(competitionId);
   const openPostWrite = useOpenPostWrite({
@@ -90,20 +99,34 @@ export function CompetitionStories({
           {ended ? "후기 쓰기" : "글쓰기"}
         </Button>
       </div>
-      {stories.length > 0 ? (
+      {stories === null || stories.length > 0 ? (
         <>
-          <ul className="-mx-2 mt-2 flex flex-col">
-            {stories.map((story, index) => (
-              <li key={story.postId}>
-                <StoryRow
-                  story={story}
-                  onPress={() =>
-                    openPost(story.postId, null, { position: index + 1 })
-                  }
-                />
-              </li>
-            ))}
-          </ul>
+          {stories !== null ? (
+            <ul className="-mx-2 mt-2 flex flex-col">
+              {stories.map((story, index) => (
+                <li key={story.postId}>
+                  <StoryRow
+                    story={story}
+                    onPress={() =>
+                      openPost(story.postId, null, { position: index + 1 })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : failed ? (
+            <CommentMoreButton
+              label="이야기 보기"
+              status="failed"
+              failedMessage="이야기를 불러오지 못했어요"
+              onLoad={retry}
+              className="mt-4 mb-2"
+            />
+          ) : (
+            <StoryRowsSkeleton
+              count={Math.min(totalCount, COMPETITION_STORY_PREVIEW_COUNT)}
+            />
+          )}
           <button
             type="button"
             onClick={() => openFeed(totalCount)}
@@ -118,6 +141,90 @@ export function CompetitionStories({
         </>
       ) : null}
     </DetailSection>
+  );
+}
+
+/**
+ * 보일 글 — 서버가 실어 보냈으면 그대로, 뺐으면(deferred, #750) 화면이 뜬 뒤 BFF로 받는다. 아직 못 받았으면 null.
+ * 서버가 다시 그려 목록이 새로 오면(글쓰기에서 돌아옴) 다시 받고, 그동안 · 실패하면 앞서 받은 글을 둔다.
+ */
+function useStories(
+  competitionId: number,
+  list: CompetitionStoryList,
+  deferred: boolean,
+) {
+  const [loaded, setLoaded] = useState<CompetitionStory[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!deferred) return;
+    let stale = false;
+    void fetchStories(competitionId).then((stories) => {
+      if (stale) return;
+      if (stories) setLoaded(stories);
+      setFailed(stories === null);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [attempt, competitionId, deferred, list]);
+
+  return {
+    stories: deferred ? loaded : list.stories,
+    failed,
+    retry: () => {
+      setFailed(false);
+      setAttempt((prev) => prev + 1);
+    },
+  };
+}
+
+/** 대회 이야기 글을 받는다. 실패는 null. */
+async function fetchStories(
+  competitionId: number,
+): Promise<CompetitionStory[] | null> {
+  try {
+    const response = await bffFetch(
+      `/api/competition/${competitionId}/stories`,
+      // 방금 올린 글이 옛 응답에 가리지 않게 캐시를 쓰지 않고, 멈춘 연결은 15초 뒤 실패로 본다(댓글 목록과 같음).
+      { cache: "no-store", signal: AbortSignal.timeout(15_000) },
+    );
+    if (!response.ok) return null;
+    const body = (await response.json()) as {
+      data?: Partial<CompetitionStoryList>;
+    } | null;
+    return Array.isArray(body?.data?.stories) ? body.data.stories : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 글을 받는 동안의 자리 — 글 한 줄(아바타 32 · 이름 줄 32 · 제목 21 · 내용 한 줄 20, 위아래 12)과 같은 높이. */
+function StoryRowsSkeleton({ count }: { count: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="대회 이야기 불러오는 중"
+      className="mt-2 flex flex-col motion-safe:animate-pulse"
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="flex gap-1 py-3">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="flex h-8 items-center">
+              <Skeleton className="h-3.5 w-20" />
+            </span>
+            <span className="flex h-[21px] items-center">
+              <Skeleton className="h-3.5 w-2/3" />
+            </span>
+            <span className="mt-0.5 flex h-5 items-center">
+              <Skeleton className="h-3 w-4/5" />
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

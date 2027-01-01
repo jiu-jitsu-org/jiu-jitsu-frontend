@@ -94,6 +94,27 @@ export function isDevelopmentRuntime(): boolean {
   return process.env.NODE_ENV === "development";
 }
 
+/**
+ * 바라보는 API가 dev인지 — 로컬(next dev)과 dev 서버는 true, 운영은 false. 주소를 모르면(환경 값 없음) null.
+ *
+ * 같은 빌드가 dev · 운영에 올라가 빌드 때는 알 수 없다. 내부 주소를 써도 dev는 `dev-api`가 들어간다(`http://dev-api:8080`).
+ */
+export function isDevApiTarget(): boolean | null {
+  try {
+    return getServerEnv().apiBaseUrl.includes("dev-api");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 이 서버의 글을 검색 엔진에 열어도 되는지(#750) — 운영 서버만. 어떤 글을 여는지는 `isPostOpenToSearch`가 정한다.
+ * 운영이 확실하지 않으면(로컬 · dev · 주소 모름) 닫는다.
+ */
+export function isSearchEngineOpen(): boolean {
+  return process.env.NODE_ENV === "production" && isDevApiTarget() === false;
+}
+
 /** GA4 웹 측정 ID 형식(공개 값). */
 const GA_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
 

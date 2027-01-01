@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -37,6 +38,8 @@ import { usePostActions } from "@/features/community/presentation/use-post-actio
 import type { PostSummary } from "@/features/community/domain/post-summary";
 import { FeedCard } from "@/features/community/presentation/feed/feed-card";
 import { PostCompetitionCard } from "@/features/competition/presentation/post-competition-card";
+import { FeedCardSkeleton } from "@/features/community/presentation/feed/feed-cards-skeleton";
+import { FeedErrorState } from "@/features/community/presentation/feed-error-state";
 import { FeedCardMenu } from "@/features/community/presentation/feed/feed-card-menu";
 import {
   MEMBER_BLOCK_ACTION,
@@ -116,6 +119,7 @@ export function CommunityFeedList({
   posts,
   page,
   isLast: initialIsLast,
+  withheldSlots = [],
   listUrl = FEED_LIST_URL,
   hideAuthor = false,
   authorLink = true,
@@ -128,6 +132,11 @@ export function CommunityFeedList({
   posts: PostSummary[];
   page: number;
   isLast: boolean;
+  /**
+   * 서버가 첫 페이지에서 회원 글을 뺀 자리(0부터, #750 — 검색에 열린 홈을 앱 밖에서 열 때). 붙은 직후 그 페이지를
+   * 다시 받아 채우고, 그동안 뺀 자리마다 자리표시를 둔다 — 아래에 몰아 두면 글이 들어올 때 보던 카드가 밀려난다.
+   */
+  withheldSlots?: readonly number[];
   /** 목록 전체 개수(검색 결과 수). 주면 카드를 걷어 내거나 다시 읽을 때 바뀐 개수를 onTotalChange로 알린다. */
   totalElements?: number;
   onTotalChange?: (total: number) => void;
@@ -158,6 +167,8 @@ export function CommunityFeedList({
     page: loadedPage,
     isLast,
     status,
+    fill,
+    retryFill,
     total,
     loadMore,
     removePost,
@@ -175,6 +186,7 @@ export function CommunityFeedList({
       page,
       isLast: initialIsLast,
       totalElements,
+      partial: withheldSlots.length > 0,
     },
     listUrl,
   );
@@ -447,21 +459,27 @@ export function CommunityFeedList({
   /** 웹에서 글을 열기 직전 — 불러온 목록 · 위치를 남긴다. 앱은 목록 웹뷰가 그대로 남아 필요 없다. */
   const saveBeforeLeave = useCallback(() => {
     if (isNativeBridgeAvailable()) return;
+    // 아직 다 채우지 못한 목록(#750)은 남기지 않는다 — 돌아왔을 때 빠진 글이 있는 채로 되살아난다.
+    if (fill !== "done") return;
     const list = listRef.current;
     if (!list) return;
     saveSnapshot(readPosition(list, scrollContainerOf(list)));
-  }, [saveSnapshot]);
+  }, [fill, saveSnapshot]);
 
   // 에러 상태에선 자동 재요청을 멈추고, 사용자가 재시도 버튼으로만 다시 시도하게 한다.
   // 다음 페이지는 끝에서 화면 1.5개쯤 앞에서 미리 받는다 — 튕겨 내리면 200px 앞으로는 응답(0.4~0.6초)이
   // 오기 전에 끝에 닿아 스피너를 본다(#535).
   const sentinelRef = useInfiniteScroll({
     onReach: loadMore,
-    enabled: !isLast && status !== "error",
+    enabled: !isLast && status !== "error" && fill === "done",
     // 받은 글이 모두 이미 있던 글이면 개수가 그대로라, 불러온 페이지도 함께 봐야 다시 감시한다(F1-1).
     resetKey: `${items.length}:${loadedPage}`,
     rootMargin: FEED_PREFETCH_MARGIN,
   });
+
+  // 채우는 동안 카드마다 그 앞에 둘 자리표시 수(마지막 칸은 맨 끝). 다 채웠거나 실패하면 없다.
+  const gaps =
+    fill === "loading" ? withheldGaps(withheldSlots, items.length) : null;
 
   return (
     // 하단 91(TAB_BAR_CLEARANCE): 앱 탭 바와 우하단 플로팅 FAB(작성 버튼)이 마지막 카드를 가리지 않도록 여유를 둔 스펙값.
@@ -470,68 +488,110 @@ export function CommunityFeedList({
     // 위 pt-3(12)도 카드 위 여백 12와 합쳐 첫 글까지 24를 유지한다.
     <div
       ref={listRef}
+      aria-busy={fill === "loading" || undefined}
       className={cn("flex flex-col pt-3", TAB_BAR_CLEARANCE, className)}
     >
       {items.map((post, index) => {
         const enterIndex = enteringIds.get(post.id);
 
         return (
-          // grid-rows 0fr↔1fr + overflow-hidden — 카드 높이가 이미지 유무로 제각각이라
-          // 고정 높이를 쓸 수 없다. 아래 여백(16)도 함께 접어야 빈 자리가 남지 않는다.
-          // 떠오르는 모션은 overflow-hidden 바깥(이 칸)에 건다 — 안쪽에 걸면 아래 8px이 잘린다.
-          <div
-            key={post.id}
-            data-feed-item={post.id}
-            onAnimationEnd={
-              enterIndex === undefined
-                ? undefined
-                : (event) => handleEnterEnd(post.id, event)
-            }
-            style={
-              enterIndex === undefined
-                ? undefined
-                : { animationDelay: enterDelay(enterIndex) }
-            }
-            className={cn(
-              "grid transition-[grid-template-rows,opacity,margin-bottom] duration-200 ease-out",
-              collapsedIds.has(post.id)
-                ? "mb-0 grid-rows-[0fr] opacity-0"
-                : "mb-4 grid-rows-[1fr] opacity-100",
-              enterIndex !== undefined && "motion-safe:animate-feed-rise-in",
-            )}
-          >
-            <div className="overflow-hidden">
-              <FeedCardItem
-                post={post}
-                position={index + 1}
-                hideAuthor={hideAuthor}
-                authorLink={authorLink}
-                highlightWords={highlightWords}
-                onDeleted={() => collapseAndRemove(post.id)}
-                // 되돌리기로 복원할 수 있도록 걷어낸 위치를 함께 넘긴다.
-                onRestored={() => {
-                  restorePost(post, index);
-                  expandAfterInsert(post.id);
-                }}
-                // 신고 완료 토스트의 [차단]으로 작성자를 막으면 그 회원 글을 모두 걷어 낸다(#550).
-                onAuthorBlocked={() => removeAuthorPosts(post.author.userId)}
-                onBeforeOpen={saveBeforeLeave}
-              />
+          <Fragment key={post.id}>
+            <WithheldCards count={gaps?.[index] ?? 0} />
+            {/* grid-rows 0fr↔1fr + overflow-hidden — 카드 높이가 이미지 유무로 제각각이라
+                고정 높이를 쓸 수 없다. 아래 여백(16)도 함께 접어야 빈 자리가 남지 않는다.
+                떠오르는 모션은 overflow-hidden 바깥(이 칸)에 건다 — 안쪽에 걸면 아래 8px이 잘린다. */}
+            <div
+              data-feed-item={post.id}
+              onAnimationEnd={
+                enterIndex === undefined
+                  ? undefined
+                  : (event) => handleEnterEnd(post.id, event)
+              }
+              style={
+                enterIndex === undefined
+                  ? undefined
+                  : { animationDelay: enterDelay(enterIndex) }
+              }
+              className={cn(
+                "grid transition-[grid-template-rows,opacity,margin-bottom] duration-200 ease-out",
+                collapsedIds.has(post.id)
+                  ? "mb-0 grid-rows-[0fr] opacity-0"
+                  : "mb-4 grid-rows-[1fr] opacity-100",
+                enterIndex !== undefined && "motion-safe:animate-feed-rise-in",
+              )}
+            >
+              <div className="overflow-hidden">
+                <FeedCardItem
+                  post={post}
+                  position={index + 1}
+                  hideAuthor={hideAuthor}
+                  authorLink={authorLink}
+                  highlightWords={highlightWords}
+                  onDeleted={() => collapseAndRemove(post.id)}
+                  // 되돌리기로 복원할 수 있도록 걷어낸 위치를 함께 넘긴다.
+                  onRestored={() => {
+                    restorePost(post, index);
+                    expandAfterInsert(post.id);
+                  }}
+                  // 신고 완료 토스트의 [차단]으로 작성자를 막으면 그 회원 글을 모두 걷어 낸다(#550).
+                  onAuthorBlocked={() => removeAuthorPosts(post.author.userId)}
+                  onBeforeOpen={saveBeforeLeave}
+                />
+              </div>
             </div>
-          </div>
+          </Fragment>
         );
       })}
 
-      {!isLast && status !== "error" ? (
+      <WithheldCards count={gaps?.[items.length] ?? 0} />
+      {fill === "error" ? (
+        items.length > 0 ? (
+          <FeedLoadMoreError onRetry={retryFill} />
+        ) : (
+          // 보이는 글이 하나도 없으면 목록 조회 실패와 같은 화면으로(홈의 실패 화면과 같은 자리).
+          <FeedErrorState
+            onRetry={retryFill}
+            className="min-h-0 justify-start pt-20"
+          />
+        )
+      ) : null}
+      {!isLast && status !== "error" && fill === "done" ? (
         <div ref={sentinelRef} aria-hidden className="h-px" />
       ) : null}
 
       {status === "loading" ? <FeedLoadingMore /> : null}
       {status === "error" ? <FeedLoadMoreError onRetry={loadMore} /> : null}
-      {isLast && showListEnd ? <FeedListEnd /> : null}
+      {isLast && showListEnd && fill === "done" ? <FeedListEnd /> : null}
       {blockDialog}
     </div>
   );
+}
+
+/**
+ * 뺀 자리(`slots`, 첫 페이지 안의 순번)를 남은 카드 `count`장의 앞 · 사이 · 뒤에 둘 개수로 바꾼다(#750).
+ * 예: 10장 중 0·1·3번을 뺐고 7장이 남았으면 첫 카드 앞 2, 둘째 카드 앞 1, 나머지 0.
+ */
+function withheldGaps(slots: readonly number[], count: number): number[] {
+  const withheld = new Set(slots);
+  const gaps: number[] = [];
+  let slot = 0;
+  for (let card = 0; card <= count; card += 1) {
+    let gap = 0;
+    while (withheld.has(slot)) {
+      gap += 1;
+      slot += 1;
+    }
+    gaps.push(gap);
+    slot += 1;
+  }
+  return gaps;
+}
+
+/** 아직 받지 않은 회원 글의 자리(#750). */
+function WithheldCards({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, index) => (
+    <FeedCardSkeleton key={index} order={index} />
+  ));
 }
 
 /**
@@ -694,7 +754,11 @@ export function FeedLoadMoreError({
 
   return (
     // 높이 69 = 문구 줄(21) + 아이콘 버튼(40). 아이콘(24)이 버튼 안에서 위로 8 비어 문구와 눈으로는 8 떨어진다.
-    <div className="flex h-[69px] flex-col items-center justify-center px-4 motion-safe:animate-fade-in">
+    // data-nosnippet: 검색 로봇은 /api/를 못 읽어 이 안내를 보게 된다 — 검색 결과 설명에 쓰이지 않게(#750).
+    <div
+      data-nosnippet=""
+      className="flex h-[69px] flex-col items-center justify-center px-4 motion-safe:animate-fade-in"
+    >
       <p className="text-body-s text-feed-card-body-text">
         {online ? message : CONNECTION_LOST_MESSAGE}
       </p>

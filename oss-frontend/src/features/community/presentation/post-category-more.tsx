@@ -12,12 +12,19 @@ export async function PostCategoryMore({
   postId,
   categoryId,
   categoryName,
+  openPostsOnly = false,
 }: {
   postId: number;
   categoryId: number;
   categoryName: string;
+  /** 검색에 여는 글만 보인다(#750) — 회원 글을 서버 HTML에 싣지 않는 화면. */
+  openPostsOnly?: boolean;
 }) {
-  const posts = await getCategoryOtherPostsPageData(postId, categoryId);
+  const posts = await getCategoryOtherPostsPageData(
+    postId,
+    categoryId,
+    openPostsOnly,
+  );
   if (posts.length === 0) return null;
 
   return (

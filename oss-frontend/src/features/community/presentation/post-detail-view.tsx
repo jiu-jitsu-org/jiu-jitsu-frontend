@@ -32,6 +32,7 @@ import { Divider } from "@/shared/ui/divider";
 export function PostDetailView({
   post,
   comments,
+  commentsDeferred = false,
   focusedComment = null,
   sort,
   attachment,
@@ -39,6 +40,8 @@ export function PostDetailView({
 }: {
   post: PostDetail;
   comments: CommentList;
+  /** 댓글을 서버 HTML에 싣지 않아 화면이 뜬 뒤 받아야 하는지(#750). */
+  commentsDeferred?: boolean;
   /** 알림에서 연 댓글(#596) — 댓글 목록 맨 위에 먼저 보인다. */
   focusedComment?: Comment | null;
   sort: CommentSort;
@@ -149,6 +152,7 @@ export function PostDetailView({
               <CommentSection
                 contentId={post.id}
                 comments={comments}
+                deferred={commentsDeferred}
                 focusedComment={focusedComment}
                 sort={sort}
                 postAuthorId={post.author.userId}

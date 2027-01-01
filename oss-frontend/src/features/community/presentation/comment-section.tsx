@@ -17,6 +17,7 @@ import { CommentSortSelect } from "@/features/community/presentation/comment-sor
 export function CommentSection({
   contentId,
   comments,
+  deferred = false,
   focusedComment = null,
   sort,
   postAuthorId,
@@ -25,6 +26,8 @@ export function CommentSection({
   contentId: number;
   /** 서버 렌더 첫 페이지 — 나머지는 CommentList가 「댓글 더보기」로 이어 받는다(#592). */
   comments: CommentListData;
+  /** 서버가 댓글을 싣지 않아(#750) CommentList가 화면이 뜬 뒤 첫 페이지부터 받는다. */
+  deferred?: boolean;
   /** 알림에서 연 댓글(#596) — 목록 맨 위에 먼저 보인다. 정렬을 바꾸면 주소에서 빠져 사라진다. */
   focusedComment?: Comment | null;
   sort: CommentSort;
@@ -52,6 +55,7 @@ export function CommentSection({
         contentId={contentId}
         comments={comments.items}
         hasNext={comments.hasNext}
+        deferred={deferred}
         focusedComment={focusedComment}
         sort={sort}
         postAuthorId={postAuthorId}
